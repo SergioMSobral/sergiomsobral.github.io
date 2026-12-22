@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How warm would it get?</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#ecebe8;color:#0c0d0f}
+body{font:13px/1.25 Archivo,Bahnschrift,Arial,sans-serif}
+main{display:flex;flex-direction:column;gap:6px;max-width:560px;height:100vh;height:100dvh;margin:0 auto;padding:8px 10px}
+h1{font-size:24px;line-height:1.1}
+h2{font-size:13px}
+.grey{color:#565b60}
+button{font:inherit;font-weight:700;line-height:1.15;color:inherit;background:transparent;border:1px solid #0c0d0f;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid #0c0d0f;outline-offset:-5px}
+button[aria-pressed=true]{background:#0c0d0f;color:#ecebe8}
+button[aria-pressed=true]:focus-visible{outline-color:#ecebe8}
+#live{min-height:33px;font-weight:700}
+#warn{font-size:12px;border-left:3px solid #0c0d0f;padding-left:6px}
+#warn:empty{display:none}
+#warn span{display:block}
+#view{flex:1 1 0;min-height:0;display:grid;grid-template-columns:22px 62px 62px 6px 1fr;grid-template-rows:auto 1fr auto;column-gap:8px;row-gap:4px;border-top:1px solid #c4c4c0;padding-top:6px}
+.head{font-size:11px;line-height:1.15;align-self:end}
+.plot{position:relative;min-height:0}
+.cells{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(20,1fr);gap:2px;height:100%}
+.cells b{background:#c4c4c0;transition:background-color .15s linear}
+.cells b.base{background:#0c0d0f}
+.cells b.add{background:#3f76c2}
+#axis span{position:absolute;right:0;font-size:11px;color:#565b60;transform:translateY(50%)}
+#range{position:absolute;left:0;width:6px;border:solid #0c0d0f;border-width:2px 0;transition:bottom .15s,height .15s}
+#range::after{content:"";position:absolute;left:2px;width:2px;top:0;bottom:0;background:#0c0d0f}
+#range[hidden]{display:none}
+.temp{font-size:17px;font-weight:800;text-align:center}
+#read{grid-column:5;grid-row:1/-1;align-self:center;padding-left:4px}
+#gain{display:block;font-size:34px;font-weight:800;line-height:1.05;color:#2f61a6;white-space:nowrap}
+#gain.none{color:#565b60}
+#spread{font-weight:700;margin-top:4px}
+#other{margin-top:10px;font-size:12px}
+.measures{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.measures button{padding:2px 6px}
+.heat{display:grid;grid-template-columns:1fr repeat(3,56px);gap:4px;align-items:center}
+footer{font-size:11px;color:#565b60}
+@media (prefers-reduced-motion:reduce){.cells b,#range{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>How warm would it get?</h1>
+    <p class="grey">A cold flat in January. Outside it averages 11.1&nbsp;°C.</p>
+  </header>
+  <div aria-live="polite"><p id="live"></p><p id="warn"></p></div>
+  <div id="view">
+    <span></span>
+    <span class="head">As it is</span>
+    <span class="head">With your changes</span>
+    <span></span>
+    <div id="read">
+      <p class="grey">Warmer indoors, on average</p>
+      <strong id="gain"></strong>
+      <p id="spread"></p>
+      <p id="other" class="grey"></p>
+      <p class="grey" style="margin-top:10px;font-size:11px">One square is 0.1&nbsp;°C. The bottom is the outdoor 11.1&nbsp;°C.</p>
+    </div>
+    <div class="plot" id="axis" aria-hidden="true"></div>
+    <div class="plot" aria-hidden="true"><div class="cells" id="now"></div></div>
+    <div class="plot" aria-hidden="true"><div class="cells" id="then"></div></div>
+    <div class="plot" aria-hidden="true"><div id="range" hidden></div></div>
+    <span></span>
+    <span class="temp" id="nowT"></span>
+    <span class="temp" id="thenT"></span>
+    <span></span>
+  </div>
+  <div class="measures" role="group" aria-label="Insulation">
+    <button data-m="panes" aria-pressed="false">Second pane on the windows</button>
+    <button data-m="walls" aria-pressed="false">Line the outside walls</button>
+    <button data-m="floor" aria-pressed="false">Insulate the floor</button>
+    <button data-m="seals" aria-pressed="false">Seal the gaps</button>
+  </div>
+  <div class="heat" role="group" aria-labelledby="heatName">
+    <h2 id="heatName">1,000&nbsp;W electric heater, hours a day</h2>
+    <button data-h="0" aria-pressed="true">Off</button>
+    <button data-h="4" aria-pressed="false">4 h</button>
+    <button data-h="8" aria-pressed="false">8 h</button>
+  </div>
+  <footer>An estimate from a model Claude built for me, simplified. Nothing was measured.</footer>
+</main>
+<script>
+// Monthly steady-state balance: indoor = outdoor + watts gained / watts lost per degree.
+// H = loss in W per degree; walls, panes, seals, floor = how much each one takes off H.
+const OUTSIDE = 11.1, GROUND = 17.3;
+const CASES = {
+  favourable:   {floorH:30.5, H:{ground:120.2079, void:129.9679}, walls:8.5659,  panes:15.3319, seals:8.4003, floor:{ground:8.3928,  void:16.7644}, inside:300, sun:137.0533, sunPanes:126.0890},
+  central:      {floorH:37.12, H:{ground:180.2431, void:189.8431}, walls:21.6475, panes:22.9386, seals:9.0786, floor:{ground:10.2144, void:20.6076}, inside:256, sun:58.0778,  sunPanes:53.4315},
+  unfavourable: {floorH:67, H:{ground:308.1803, void:308.1803}, walls:49.7306, panes:37.1849, seals:9.7875, floor:{ground:38.8332, void:34.8052}, inside:180, sun:33.7646,  sunPanes:31.0634}
+};
+
+function indoor(name, floor, on, hours) {
+  const c = CASES[name];
+  let H = c.H[floor === 'warm' ? 'ground' : floor];
+  if (on.walls) H -= c.walls;
+  if (on.panes) H -= c.panes;
+  if (on.seals) H -= c.seals;
+  if (on.floor) H -= c.floor[floor === 'warm' ? 'ground' : floor];
+  const watts = c.inside + (on.panes ? c.sunPanes : c.sun) + 1000 * hours / 24;
+  // warm ground: what goes through the floor goes to ground at 17.3, not to the outdoor air
+  if (floor === 'warm') {
+    const Hf = c.floorH - (on.floor ? c.floor.ground : 0);
+    return ((H - Hf) * OUTSIDE + Hf * GROUND + watts) / H;
+  }
+  return OUTSIDE + watts / H;
+}
+
+// central guess, plus lowest and highest over three cases and two kinds of floor.
+// With the floor as the only measure, warm ground is counted too: there it can lose warmth.
+// With other measures the range is the study's own (0.5 to 1.9 for all four); warm ground is said in words.
+const floorOnly = on => on.floor && !on.walls && !on.panes && !on.seals;
+function estimate(on, hours) {
+  let low = Infinity, high = -Infinity;
+  for (const name in CASES) for (const floor of floorOnly(on) ? ['ground', 'void', 'warm'] : ['ground', 'void']) {
+    const added = indoor(name, floor, on, hours) - indoor(name, floor, {}, 0);
+    low = Math.min(low, added);
+    high = Math.max(high, added);
+  }
+  const before = indoor('central', 'ground', {}, 0), after = indoor('central', 'ground', on, hours);
+  return {before, after, added: after - before, low, high};
+}
+
+const $ = id => document.getElementById(id);
+const on = {panes:false, walls:false, floor:false, seals:false};
+let hours = 0;
+
+for (const id of ['now', 'then']) $(id).innerHTML = '<b></b>'.repeat(100);
+for (let t = 12; t <= 20; t += 2) {
+  const s = document.createElement('span');
+  s.textContent = t + '°';
+  s.style.bottom = (t - OUTSIDE) * 10 + '%';
+  $('axis').append(s);
+}
+
+// squares fill from the bottom row up, five to a row
+function fill(id, base, total) {
+  const cells = $(id).children;
+  for (let i = 0; i < 100; i++) {
+    const n = (19 - Math.floor(i / 5)) * 5 + i % 5;
+    cells[i].className = n < base ? 'base' : n < total ? 'add' : '';
+  }
+}
+const squares = t => Math.round((t - OUTSIDE) * 10);
+
+const signed = v => {
+  const t = Math.abs(v).toFixed(1);
+  return (t === '0.0' ? '' : v < 0 ? '\u2212' : '+') + t;
+};
+
+function words(picked) {
+  const n = picked.length;
+  if (floorOnly(on)) return 'The floor is the least certain one. On warm ground, insulating it could even cool the flat.';
+  if (hours) {
+    const lead = n ? 'Same heater, less heat leaking out, so it goes further.' : 'A heater, and nothing else changed.';
+    return lead + ' This is the average over day and night.';
+  }
+  if (!n) return 'This is the flat as it is. Switch something on.';
+  if (n === 4) return 'All four at once, and it’s still only about 1 °C.';
+  if (n === 1) return 'On its own, this makes little difference.';
+  return 'It adds up, but slowly. Still under 1 °C by the model’s central estimate.';
+}
+
+function draw() {
+  const picked = Object.keys(on).filter(k => on[k]);
+  const e = estimate(on, hours), changed = picked.length > 0 || hours > 0;
+  // the shown total is the shown start plus the shown gain, so the three numbers always add up
+  const start = +e.before.toFixed(1), end = start + +e.added.toFixed(1);
+  const base = squares(start);
+  fill('now', base, base);
+  fill('then', base, squares(end));
+  $('nowT').textContent = start.toFixed(1) + ' °C';
+  $('thenT').textContent = end.toFixed(1) + ' °C';
+  $('gain').textContent = signed(e.added) + ' °C';
+  $('gain').className = changed ? '' : 'none';
+  $('spread').textContent = changed ? 'Could be anywhere from ' + signed(e.low) + ' to ' + signed(e.high) + '.' : 'Nothing changed yet.';
+  $('other').textContent = [picked.length === 4 && !hours ? 'A separate recalculation got +0.8.' : '',
+    on.floor && !floorOnly(on) ? 'Not counted here: on warm ground, the floor part could cool the flat instead.' : ''].filter(Boolean).join(' ');
+
+  const bar = $('range'), at = t => Math.max(0, Math.min(100, (t - OUTSIDE) * 10));
+  bar.hidden = !changed;
+  bar.style.bottom = at(e.before + e.low) + '%';
+  bar.style.height = (at(e.before + e.high) - at(e.before + e.low)) + '%';
+
+  $('live').textContent = words(picked);
+  const warnings = [];
+  if (on.panes || on.seals) warnings.push('Gas water heater or hob? Ask a gas installer before sealing or adding panes.');
+  if (on.walls) warnings.push('Lined walls can hide damp: let no room air get behind the lining.');
+  $('warn').replaceChildren(...warnings.map(t => Object.assign(document.createElement('span'), {textContent: t})));
+  document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', on[b.dataset.m]));
+  document.querySelectorAll('[data-h]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.h === hours));
+}
+
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { on[b.dataset.m] = !on[b.dataset.m]; draw(); });
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { hours = +b.dataset.h; draw(); });
+draw();
+</script>
+</body>
+</html>

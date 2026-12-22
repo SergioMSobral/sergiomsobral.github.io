@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who has paid?</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#ecebe8;color:#0c0d0f}
+body{font:13px/1.25 Archivo,Bahnschrift,Arial,sans-serif}
+main{display:flex;flex-direction:column;gap:6px;max-width:560px;height:100vh;height:100dvh;margin:0 auto;padding:8px 10px}
+h1{font-size:24px;line-height:1.1}
+h2{font-size:13px}
+.grey{color:#565b60}
+button{font:inherit;font-weight:700;color:inherit;background:transparent;border:1px solid #0c0d0f;min-height:44px;cursor:pointer}
+button:focus-visible{outline:3px solid #0c0d0f;outline-offset:-5px}
+button[aria-pressed=true]{background:#0c0d0f;color:#ecebe8}
+button[aria-pressed=true]:focus-visible{outline-color:#ecebe8}
+button[aria-disabled=true]{border-color:#c4c4c0;color:#565b60;cursor:default}
+.two{display:grid;grid-template-columns:1fr 1fr}
+.row{display:grid;grid-template-columns:48px 1fr 96px;column-gap:8px;align-items:center}
+#friends{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+#friends .row{flex:1;align-content:center;row-gap:2px;border-top:1px solid #c4c4c0}
+.head{font-size:11px}
+.bars{display:flex;gap:10px}
+.q{flex:1;display:grid;grid-template-columns:repeat(9,1fr);gap:2px}
+.q b{height:14px;background:#c4c4c0}
+.q i{display:block;height:100%;width:0;background:#0c0d0f;transition:width .1s linear}
+.status{text-align:right;font-weight:700}
+.note{grid-column:1/-1;font-size:12px;color:#565b60;white-space:nowrap;overflow:hidden}
+.no,.bad .note{color:#2f61a6}
+.bad .q i{background:#3f76c2}
+#bank{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#bank button{line-height:1.15;font-size:12px}
+#bank span{display:block;font-size:14px}
+#bank [aria-disabled=true].in{text-decoration:line-through}
+#live{min-height:33px;font-size:13px;font-weight:700}
+.actions{display:grid;grid-template-columns:2fr 1fr;gap:6px}
+footer{font-size:11px;color:#565b60}
+@media (prefers-reduced-motion:reduce){.q i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Who has paid?</h1>
+    <p class="grey">Five friends, 9.00 euros each, every three months.</p>
+  </header>
+  <div class="two" role="group" aria-label="How the program counts">
+    <button id="byPay" aria-pressed="true">Count payments</button>
+    <button id="byEur" aria-pressed="false">Count euros</button>
+  </div>
+  <div class="row head grey"><span></span><span class="bars"><span class="q">This&nbsp;quarter</span><span class="q">Next</span></span><span></span></div>
+  <div id="friends"></div>
+  <h2>Bank <span class="grey">(press a line to make it arrive)</span></h2>
+  <div id="bank"></div>
+  <p id="live" aria-live="polite"></p>
+  <div class="actions"><button id="next">Next payment</button><button id="again">Start again</button></div>
+  <footer>Names and amounts are invented.</footer>
+</main>
+<script>
+const names = ['Ana','Bruno','Carla','Diogo','Eva'];
+// amounts in cents; a negative amount is money sent back
+const lines = [['Ana',900],['Bruno',300],['Bruno',300],['Bruno',300],['Carla',1800],['Diogo',1000],['Diogo',-100],['Eva',450]];
+const BACK = 6, NEEDS = 5;
+const $ = id => document.getElementById(id);
+const money = c => (c / 100).toFixed(2);
+let arrived = new Set(), euros = false;
+
+const rows = names.map(name => {
+  const el = document.createElement('div');
+  el.className = 'row';
+  const q = '<span class="q">' + '<b><i></i></b>'.repeat(9) + '</span>';
+  el.innerHTML = '<strong>' + name + '</strong><span class="bars" aria-hidden="true">' + q + q + '</span><span class="status"></span><span class="note"></span>';
+  $('friends').append(el);
+  return el;
+});
+
+const buttons = lines.map(([name, c], n) => {
+  const b = document.createElement('button');
+  b.innerHTML = name + '<span>' + money(Math.abs(c)) + (c < 0 ? ' back' : '') + '</span>';
+  b.setAttribute('aria-label', c < 0 ? money(-c) + ' sent back to ' + name : name + ' sends ' + money(c));
+  b.onclick = () => arrive(n);
+  $('bank').append(b);
+  return b;
+});
+
+function state(name) {
+  let net = 0, count = 0;
+  arrived.forEach(n => {
+    const [who, c] = lines[n];
+    if (who !== name) return;
+    net += c;
+    if (c > 0) count++;
+  });
+  const quarters = Math.floor(net / 900);
+  return {net, count, quarters, wrong: count !== quarters};
+}
+
+function draw() {
+  names.forEach((name, k) => {
+    const s = state(name), row = rows[k], bad = !euros && s.wrong;
+    const filled = euros ? s.net : s.count * 900;
+    const cells = row.querySelectorAll('i');
+    let step = 0;
+    cells.forEach((cell, i) => {
+      const w = Math.max(0, Math.min(100, filled - i * 100)) + '%';
+      if (cell.style.width === w) return;
+      cell.style.transitionDelay = (step++ * 50) + 'ms';
+      cell.style.width = w;
+    });
+    row.classList.toggle('bad', bad);
+
+    const paid = euros ? s.quarters >= 1 : s.count >= 1;
+    let status = paid ? 'Paid' : 'Not yet';
+    if (!euros && s.count > 1) status += ' ×' + s.count;
+    if (euros && s.quarters >= 2) status = 'Paid + next';
+    if (bad) status = 'Wrong';
+    const el = row.querySelector('.status');
+    el.textContent = status;
+    el.classList.toggle('no', bad || !paid);
+
+    let note = money(s.net) + ' so far';
+    if (bad) {
+      const said = s.count + (s.count > 1 ? ' payments' : ' payment');
+      note = s.count > s.quarters
+        ? 'Says ' + (s.count > 1 ? s.count + ' quarters' : 'paid') + '. ' + said + ', only ' + money(s.net) + '.'
+        : 'Says 1 quarter. ' + money(s.net) + ' covers 2.';
+    } else if (euros && s.net > 0 && s.net < 900) {
+      note += ', ' + money(900 - s.net) + ' to go';
+    } else if (name === 'Diogo' && arrived.has(BACK)) {
+      note = '10.00 in, 1.00 sent back';
+    } else if (euros && s.net > 900 && s.net < 1800) {
+      note += ', ' + money(s.net - 900) + ' towards next';
+    }
+    row.querySelector('.note').textContent = note;
+  });
+
+  buttons.forEach((b, n) => {
+    const done = arrived.has(n);
+    b.classList.toggle('in', done);
+    b.setAttribute('aria-disabled', done || (n === BACK && !arrived.has(NEEDS)));
+  });
+  $('next').setAttribute('aria-disabled', arrived.size === lines.length);
+  $('byPay').setAttribute('aria-pressed', !euros);
+  $('byEur').setAttribute('aria-pressed', euros);
+}
+
+function arrive(n) {
+  if (arrived.has(n)) return;
+  if (n === BACK && !arrived.has(NEEDS)) { $('live').textContent = 'Diogo has to send the 10.00 first.'; return; }
+  arrived.add(n);
+  draw();
+  const [name, c] = lines[n], s = state(name);
+  let text = c < 0 ? '1.00 went back to ' + name + '.' : name + ' sent ' + money(c) + '.';
+  if (!euros) {
+    if (c < 0) text += ' Counting payments doesn’t even look at that.';
+    else text += s.wrong ? ' The program gets this one wrong.' : ' The program gets this one right.';
+  } else if (s.quarters >= 2) text += ' That pays this quarter and the next one.';
+  else if (s.net > 900) text += ' This quarter is paid, with ' + money(s.net - 900) + ' extra.';
+  else if (s.net === 900) text += ' This quarter is paid.';
+  else text += ' Still ' + money(900 - s.net) + ' to go.';
+  if (arrived.size === lines.length) text += ' That’s every line.';
+  $('live').textContent = text;
+}
+
+function count(byEuros) {
+  euros = byEuros;
+  draw();
+  const wrong = names.filter(n => state(n).wrong).length;
+  $('live').textContent = euros ? 'Now it adds up the euros. Every row matches the money.'
+    : 'Now it counts payments. ' + (wrong ? wrong + (wrong > 1 ? ' rows are wrong.' : ' row is wrong.') : 'Nothing is wrong yet.');
+}
+
+function start() {
+  arrived = new Set();
+  euros = false;
+  draw();
+  $('live').textContent = 'Press a bank line, or Next payment.';
+}
+
+$('byPay').onclick = () => count(false);
+$('byEur').onclick = () => count(true);
+$('next').onclick = () => { const n = lines.findIndex((_, i) => !arrived.has(i)); if (n >= 0) arrive(n); };
+$('again').onclick = start;
+start();
+</script>
+</body>
+</html>

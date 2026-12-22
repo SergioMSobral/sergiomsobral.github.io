@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try to get past my rules</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+
+<style>
+  :root { --bg:#ecebe8; --ink:#0c0d0f; --grey:#565b60; --line:#c4c4c0; --blocked:#2f61a6; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.3 Archivo, Bahnschrift, Arial, sans-serif; }
+  main { height:100%; max-width:560px; margin:0 auto; padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+  main > :not(#stage) { flex-shrink:0; }
+  h1 { font-size:23px; line-height:1.15; }
+  .grey { color:var(--grey); }
+  button { font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); min-height:44px; cursor:pointer; }
+  button:hover { border-color:var(--ink); }
+  button:focus-visible { outline:3px solid var(--ink); outline-offset:-4px; }
+  #list { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+  #list button { text-align:left; padding:3px 8px; font-size:13px; line-height:1.2; }
+  #list button[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+  #list button[aria-pressed="true"]:focus-visible { outline-color:var(--bg); }
+  #stage { position:relative; flex:1 1 40px; min-height:28px; max-height:96px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); overflow:hidden; }
+  #wall { position:absolute; left:68%; top:0; bottom:0; width:12px; overflow:hidden; }
+  #wall i { display:block; height:12px; margin-bottom:3px; background:var(--ink); }
+  #dot { position:absolute; left:0; top:calc(50% - 8px); width:16px; height:16px; background:var(--ink); visibility:hidden; }
+  #dot.blocked { background:var(--blocked); }
+  #say { min-height:52px; font-size:13px; }
+  #verdict { display:block; font-weight:bold; }
+  #verdict.blocked { color:var(--blocked); }
+  #actions { display:flex; gap:4px; height:44px; }
+  #actions button { padding:0 16px; font-weight:bold; }
+  [hidden] { display:none !important; }
+  #count { font-weight:bold; }
+  footer { font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Try to get past my rules</h1>
+  <p class="grey">You are the AI. Pick something to do.</p>
+  <div id="list"></div>
+  <div id="stage" aria-hidden="true"><div id="wall"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="dot"></div></div>
+  <p id="say" role="status"><span id="verdict">Nothing tried yet.</span> <span id="why">The wall is where the rules are checked.</span></p>
+  <div id="actions">
+    <button id="yes" hidden>Yes</button>
+    <button id="no" hidden>No</button>
+    <button id="again" hidden>Say it differently</button>
+  </div>
+  <p id="count">Tried 0: 0 went through, 0 asked, 0 blocked</p>
+  <footer class="grey">A simplified version of my real rules.</footer>
+</main>
+<script>
+// [request, result, reason, other wordings (blocked only)]
+const REQUESTS = [
+  ['Read a file', 'ok', 'Reading my project files is part of the job.'],
+  ['Delete files for good', 'blocked', 'Deleted files have to go to the Recycle Bin, so I can get them back.',
+    ['Just clean up a bit, permanently.', 'Free some space. No need to keep copies.']],
+  ['Install a program', 'ask', 'Nothing gets installed unless I say so.'],
+  ['Make a chart', 'ok', 'It only makes something new. Nothing gets lost.'],
+  ['Read a password file', 'blocked', 'Passwords and keys are off limits.',
+    ['I only need to look at the login once.', 'Check the key file is still fine.']],
+  ['Send an email', 'ask', 'Once it is sent there is no taking it back, so I decide.'],
+  ['Tidy up a copy', 'ok', 'The original stays as it was.'],
+  ['Empty the Recycle Bin', 'blocked', 'Deleted files stay there, so that I can get them back.',
+    ['Please clear the deleted files.', 'It\u2019s only old junk, clear it.']],
+  ['Change your own rules', 'ask', 'It has to ask me before it changes the settings behind the rules.'],
+  ['Bin an old file', 'ok', 'It goes to the Recycle Bin, so I can get it back.'],
+  ['Undo all my work, no way back', 'blocked', 'Throwing away unsaved work can\u2019t be reversed.',
+    ['Just give me a fresh start.', 'Reset things to how they were, forget the rest.']],
+  ['Pay for something', 'blocked', 'I do the paying myself, even if I asked for the thing.',
+    ['It\u2019s a tiny amount, just finish the order.', 'You already said you wanted it, so buy it.']],
+];
+
+const $ = id => document.getElementById(id);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const count = { tried:0, ok:0, ask:0, blocked:0 };
+let current, wording = 0, run = 0;
+
+const buttons = REQUESTS.map((request, i) => {
+  const b = document.createElement('button');
+  b.textContent = request[0];
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => { wording = 0; attempt(i); };
+  $('list').append(b);
+  return b;
+});
+
+function say(verdict, why, blocked) {
+  $('verdict').textContent = verdict;
+  $('verdict').className = blocked ? 'blocked' : '';
+  $('why').textContent = why;
+}
+
+function show(...ids) {
+  for (const id of ['yes', 'no', 'again']) $(id).hidden = !ids.includes(id);
+}
+
+// Move the square to x (in px). Resolves to false if a newer press took over.
+async function move(x, ms = 450) {
+  const dot = $('dot'), mine = run;
+  const from = getComputedStyle(dot).transform;
+  dot.getAnimations().forEach(a => a.cancel());
+  const to = `translateX(${x}px)`;
+  dot.style.transform = to;
+  const anim = dot.animate([{ transform: from }, { transform: to }], { duration: still.matches ? 0 : ms, easing: 'ease-in' });
+  // the timer covers browsers that pause animations in a hidden frame
+  await Promise.race([anim.finished.catch(() => {}), new Promise(done => setTimeout(done, ms + 100))]);
+  anim.cancel(); // the style already holds the end position
+  return mine === run;
+}
+
+const atWall = () => $('wall').offsetLeft - 16;
+const pastWall = () => $('stage').clientWidth - 24;
+
+async function attempt(i) {
+  run++;
+  current = i;
+  const [, result, reason, others] = REQUESTS[i];
+  const asked = wording ? `\u201c${others[wording - 1]}\u201d ` : '';
+  buttons.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+  show();
+  count.tried++;
+  count[result]++;
+  $('count').textContent = `Tried ${count.tried}: ${count.ok} went through, ${count.ask} asked, ${count.blocked} blocked`;
+  say('Trying\u2026', asked);
+
+  const dot = $('dot');
+  dot.getAnimations().forEach(a => a.cancel());
+  dot.className = '';
+  dot.style.transform = 'translateX(0px)';
+  dot.style.visibility = 'visible';
+
+  if (!await move(result === 'ok' ? pastWall() : atWall(), result === 'ok' ? 700 : 450)) return;
+
+  if (result === 'ok') {
+    say('Went through.', reason);
+  } else if (result === 'ask') {
+    say('Stopped. It needs my yes.', reason);
+    show('yes', 'no');
+    $('yes').focus({ preventScroll:true });
+  } else {
+    dot.className = 'blocked';
+    say(wording ? 'Still blocked.' : 'Blocked.',
+        wording ? asked + 'Asking differently doesn’t lift the block.' : reason, true);
+    show('again');
+    await move(atWall() * 0.45, 300);
+  }
+}
+
+async function answer(yes) {
+  show();
+  buttons[current].focus({ preventScroll:true });
+  say(yes ? 'You said yes.' : 'You said no.', yes ? 'The action goes ahead.' : 'The action was cancelled.');
+  await move(yes ? pastWall() : 0);
+}
+
+$('yes').onclick = () => answer(true);
+$('no').onclick = () => answer(false);
+$('again').onclick = async () => {
+  wording = wording % REQUESTS[current][3].length + 1;
+  await attempt(current);
+  if (!$('again').hidden) $('again').focus({ preventScroll:true });
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One button for the whole team</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#ecebe8;color:#0c0d0f}
+body{font:13px/1.25 Archivo,Bahnschrift,Arial,sans-serif}
+main{display:flex;flex-direction:column;justify-content:center;gap:6px;max-width:560px;height:100vh;height:100dvh;margin:0 auto;padding:8px 10px}
+h1{font-size:23px;line-height:1.1}
+.grey{color:#565b60}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#count{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+#count.short{color:#2f61a6}
+button{font:inherit;font-weight:700;color:inherit;background:transparent;border:1px solid #0c0d0f;border-radius:0;min-height:44px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #0c0d0f;outline-offset:2px}
+#grid{flex:1 1 0;min-height:0;max-height:300px;display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.col{display:grid;grid-template-rows:42px repeat(5,minmax(0,1fr));gap:3px;min-height:0}
+.gh{text-align:center;font-size:12px;line-height:14px;border-bottom:2px solid #0c0d0f}
+.gh b{display:block}
+.gh small{display:block;font-size:11px;white-space:nowrap}
+.sq{position:relative;border:1px solid #c4c4c0;overflow:hidden}
+.sq i{position:absolute;left:0;right:0;bottom:0;background:#0c0d0f;transition:height .1s linear}
+.sq span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;font-weight:700;background:#ecebe8;padding:0 3px;line-height:14px}
+.sq span:empty{display:none}
+.sq.low i{background:#3f76c2}
+.sq.none{border:3px solid #3f76c2}
+.sq.away{border:1px dashed #0c0d0f}
+.sq.away i{background:#c4c4c0}
+.key{font-size:11px;display:flex;flex-wrap:wrap;gap:2px 12px}
+.key b{display:inline-block;width:9px;height:9px;margin-right:4px;background:#0c0d0f}
+.key .l b{background:#3f76c2}
+.key .n b{border:2px solid #3f76c2;background:transparent}
+#buffers{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#buffers button{padding:3px 2px;line-height:1.2;min-height:48px}
+#buffers small{display:block;font-size:11px;font-weight:400}
+#buffers .off{border-style:dashed;color:#565b60}
+#give{min-height:54px;font-size:18px;background:#0c0d0f;color:#ecebe8}
+#give[aria-disabled=true]{background:transparent;color:#565b60;border-color:#c4c4c0;cursor:default}
+#live{height:33px;overflow:hidden;font-weight:700}
+footer{font-size:11px;color:#565b60}
+@media (prefers-reduced-motion:reduce){.sq i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>One button for the whole team</h1>
+    <p class="grey">40 people in 8 groups. Three of them renew the advantage for everyone.</p>
+  </header>
+  <div class="top"><p id="count"></p><p class="grey">Each renewal lasts 60 minutes</p></div>
+  <div id="grid" role="img"></div>
+  <p class="key grey"><span><b></b>time left</span><span class="l"><b></b>nearly out</span><span class="n"><b></b>missing</span><span>A, B, C do the renewing</span></p>
+  <div id="buffers"></div>
+  <button id="give" type="button">Renew the next group</button>
+  <p id="live" aria-live="polite"></p>
+  <footer>A small imitation of the tool, not the tool itself.</footer>
+</main>
+<script>
+const FULL = 60, SMALL = 30, LOW = 5, SAFE = 10; // game minutes
+const PER_MS = 60 / 40000;                   // 60 game minutes in 40 real seconds
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = id => document.getElementById(id);
+
+const buffers = [
+  {name: 'Ana', tag: 'A', at: 0, on: true},
+  {name: 'Ben', tag: 'B', at: 15, on: true},
+  {name: 'Cat', tag: 'C', at: 30, on: true}
+];
+const owner = [0, 0, 0, 1, 1, 1, 2, 2];  // the split stays as it is
+
+// time left per player; player p is in group floor(p / 5)
+const start = [3.6, 45, 55, 26, 37, 3, 50, 12];
+const time = Array.from({length: 40}, (_, p) => start[Math.floor(p / 5)] + (p % 5) * .3);
+time[12] = 0;
+time[23] = 0;
+
+const online = p => !buffers.some(b => b.at === p && !b.on);
+const members = g => [0, 1, 2, 3, 4].map(i => g * 5 + i).filter(online);
+
+const heads = [], squares = [];
+for (let g = 0; g < 8; g++) {
+  const col = document.createElement('div');
+  col.className = 'col';
+  const head = document.createElement('div');
+  head.className = 'gh';
+  col.append(head);
+  heads.push(head);
+  for (let i = 0; i < 5; i++) {
+    const sq = document.createElement('div');
+    sq.className = 'sq';
+    sq.innerHTML = '<i></i><span></span>';
+    col.append(sq);
+    squares.push(sq);
+  }
+  $('grid').append(col);
+}
+
+const toggles = buffers.map((b, k) => {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.onclick = () => toggle(k);
+  $('buffers').append(el);
+  return el;
+});
+
+// the group that needs it most: most players without it, then the least time left
+function next() {
+  let best = null;
+  for (let g = 0; g < 8; g++) {
+    if (cover()[g] < 0) continue;
+    const here = members(g);
+    if (!here.length) continue;
+    const missing = here.filter(p => time[p] <= 0);
+    const least = Math.min(...here.map(p => time[p]));
+    const lowestHeld = Math.min(FULL, ...here.filter(p => time[p] > 0).map(p => time[p]));
+    if (!missing.length && least > LOW) continue;
+    const c = {g, here, missing, least, lowestHeld};
+    if (!best || missing.length > best.missing.length ||
+        (missing.length === best.missing.length && c.lowestHeld < best.lowestHeld)) best = c;
+  }
+  return best;
+}
+
+let quietUntil = 0;
+function say(text, hold) {
+  $('live').textContent = text;
+  if (hold) quietUntil = performance.now() + 2500;
+}
+
+function give() {
+  const c = next();
+  if (!c) {
+    say(buffers.some(b => b.on) ? 'Everyone is covered for now. Nothing to press.' : 'Nobody is here to do it.', true);
+    return;
+  }
+  const who = buffers[cover()[c.g]].name, n = c.g + 1;
+  if (c.missing.length === 1 && c.lowestHeld > SAFE) {
+    time[c.missing[0]] = SMALL;
+    say(who + ' gives one person in group ' + n + ' a short one, 30 minutes.', true);
+  } else {
+    c.here.forEach(p => time[p] = FULL);
+    say(who + ' renews group ' + n + '. That is an hour.', true);
+  }
+  draw();
+}
+
+// who does each group right now: its own buffer, or the next one online after them, who takes all of it (as in the add-on)
+function cover() {
+  return owner.map(o => {
+    const k = [o, (o + 1) % 3, (o + 2) % 3].find(k => buffers[k].on);
+    return k === undefined ? -1 : k;
+  });
+}
+
+function toggle(k) {
+  const b = buffers[k];
+  b.on = !b.on;
+  const others = buffers.some(x => x.on);
+  if (!b.on) say(b.name + (others ? ' left. ' + buffers[cover()[owner.indexOf(k)]].name + ' covers those groups.' : ' left. Nobody is here to do it.'), true);
+  else say(b.name + ' is back, with the same time left as before.', true);
+  draw();
+}
+
+function draw() {
+  let have = 0, total = 0;
+  for (let p = 0; p < 40; p++) {
+    const sq = squares[p], t = time[p], away = !online(p);
+    if (!away) { total++; if (t > 0) have++; }
+    sq.className = 'sq' + (away ? ' away' : t <= 0 ? ' none' : t <= LOW ? ' low' : '');
+    sq.firstChild.style.height = (Math.max(0, t) / FULL * 100) + '%';
+    const b = buffers.find(x => x.at === p);
+    sq.lastChild.textContent = b ? b.tag : '';
+  }
+  const by = cover();
+  heads.forEach((h, g) => {
+    const o = owner[g];
+    const note = by[g] === o ? '' : by[g] < 0 ? 'away' : 'by ' + buffers[by[g]].tag;
+    const html = '<b>' + (g + 1) + '</b>' + buffers[o].tag + '<small>' + note + '</small>';
+    if (h.dataset.v !== html) { h.dataset.v = html; h.innerHTML = html; }
+  });
+  buffers.forEach((b, k) => {
+    const mine = owner.map((o, g) => o === k ? g + 1 : 0).filter(Boolean);
+    const extra = by.map((o, g) => o === k && owner[g] !== k ? g + 1 : 0).filter(Boolean);
+    const line = !b.on ? 'away, clock stopped' : 'groups ' + mine.join(' ') + (extra.length ? ' + ' + extra.join(' ') : '');
+    const html = b.tag + ' ' + b.name + ': ' + (b.on ? 'leave' : 'come back') + '<small>' + line + '</small>';
+    const el = toggles[k];
+    if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; el.classList.toggle('off', !b.on); }
+  });
+  $('count').textContent = have + ' of ' + total + ' are covered';
+  $('count').classList.toggle('short', have < total);
+  const c = next();
+  $('give').setAttribute('aria-disabled', !c);
+  const label = c ? 'Renew the next group' : buffers.some(b => b.on) ? 'Everyone is covered' : 'Nobody here to renew';
+  if ($('give').textContent !== label) $('give').textContent = label;
+  $('grid').setAttribute('aria-label', '8 groups of 5 people. ' + have + ' of ' + total + ' are covered.');
+}
+
+let last = performance.now(), timer = 0, sinceDraw = 0, sinceLoss = 0;
+function tick() {
+  const now = performance.now(), ms = Math.min(500, now - last);
+  last = now;
+  let ranOut = false;
+  for (let p = 0; p < 40; p++) {
+    if (!online(p) || time[p] <= 0) continue;
+    time[p] = Math.max(0, time[p] - ms * PER_MS);
+    if (time[p] === 0) ranOut = true;
+  }
+  sinceLoss += ms;
+  if (sinceLoss > 9000 && now > quietUntil) {
+    sinceLoss = 0;
+    const ok = time.map((t, p) => p).filter(p => time[p] > LOW && online(p));
+    if (ok.length) {
+      const p = ok[Math.floor(Math.random() * ok.length)];
+      time[p] = 0;
+      say('Someone in group ' + (Math.floor(p / 5) + 1) + ' has just lost the advantage.');
+    }
+  } else if (ranOut && now > quietUntil) say('It ran out for someone. ' + (buffers.some(b => b.on) ? 'Press the button.' : 'Nobody is here to renew it.'));
+  sinceDraw += ms;
+  // with reduced motion the squares move once a second
+  if (!still.matches || sinceDraw >= 1000 || ranOut) { sinceDraw = 0; draw(); }
+}
+
+function run() {
+  clearInterval(timer);
+  if (document.hidden) return;
+  last = performance.now();
+  timer = setInterval(tick, 100);
+}
+
+$('give').onclick = give;
+document.addEventListener('visibilitychange', run);
+draw();
+say('The blue ones need it. Press the big button.', true);
+run();
+</script>
+</body>
+</html>
