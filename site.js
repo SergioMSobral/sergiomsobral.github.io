@@ -1,0 +1,522 @@
+/* Moving between the pages, fitting the text to the screen, and the animation. */
+let T = null, T0 = '', page = 0, step = 0, mx = -1e4, my = -1e4, px = 0, py = 0, yaw = 0, pit = 0,
+  vy = 0, vp = 0, turn = 0, drag = null, last = 0,
+  ink = [236, 236, 234],
+  bgc = [12, 13, 15],
+  tip = '';
+const seen = new Set();
+
+/* things that run inside the drawing: address, natural width and height */
+const RUN = {
+  phone: ['app/index.html?real&today=2026-12-21', 393, 780, 'The phone app, with invented data'],
+  playpaid: ['play/paid.html', 430, 560, 'Who has paid, to play with'],
+  playrules: ['play/rules.html', 430, 560, 'Try to get past my rules'],
+  playflat: ['play/flat.html', 430, 560, 'How warm would it get'],
+  playaddon: ['play/addon.html', 430, 560, 'One button for the whole team']
+};
+
+function phoneBox() {
+  const f = RUN[T0] || RUN.phone,
+    k = Math.min(B.h * (small ? .7 : .88) / f[2], B.w * .94 / f[1], 1.12);
+  return { h: f[2] * k, w: f[1] * k, k }
+}
+
+const cur = () => PAGES[page].steps[step];
+
+function draw3(burst) {
+  const f = cur()[1];
+  T0 = f;
+  T = MAKE[f]();
+  if (!still)
+    for (let i = 0; i < N; i++) kick[i] = burst ? -(R[i + N] * R[i + N]) * 760 * burst : kick[i];
+  hint()
+}
+
+function hint(s) {
+  const t = s || HINT[T0]();
+  if (t !== tip) {
+    tip = t;
+    $('#hint').innerHTML = t
+  }
+  const pd = T0 === 'paid';
+  $('#who').classList.toggle('show', pd);
+  if (pd) people()
+}
+
+function people() {
+  const w = $('#who'), rh = B.h * .86 / 5;
+  Object.assign(w.style, {
+    left: B.x + B.w * .02 + 'px',
+    top: B.y + B.h * .07 + 'px',
+    width: B.w * .96 + 'px',
+    height: B.h * .86 + 'px'
+  });
+  if (!w.children.length)
+    FR.forEach(f => {
+      const e = document.createElement('button');
+      e.type = 'button';
+      e.onclick = () => {
+        f[1] = f[1] ? 0 : 1;
+        draw3(.12)
+      };
+      w.append(e)
+    });
+  [...w.children].forEach((e, q) => {
+    const f = FR[q];
+    e.style.top = q * rh + 'px';
+    e.style.height = rh * (small ? 1 : .64) + 'px';
+    e.className = f[1] ? '' : 'no';
+    e.setAttribute('aria-pressed', !!f[1]);
+    e.innerHTML = f[0] + `<span>${f[1]?'paid':'not yet'}</span>`
+  })
+}
+
+/* a page made for a computer screen keeps its width on a phone: shrunk to fit, and turned when the phone is upright */
+function fitBig() {
+  const f = $('#big iframe'), wide = f && +f.dataset.wide;
+  if (!f) return;
+  f.style.cssText = '';
+  if (!wide || W > 900) return;
+  const w = W,
+    h = $('#big').clientHeight - $('#big button').offsetHeight,
+    up = h > w,
+    k = (up ? h : w) / wide;
+  f.style.cssText = `position:absolute;left:0;top:0;flex:none;transform-origin:0 0;width:${wide}px;height:${(up?w:h)/k}px;transform:${up?`translateX(${w}px) rotate(90deg) `:''}scale(${k})`
+}
+
+function openBig(src, name, wide = 0) {
+  const d = $('#big');
+  let f = d.querySelector('iframe');
+  if (!f || f.dataset.src !== src) {
+    if (f) f.remove();
+    d.insertAdjacentHTML(
+      'beforeend',
+      `<iframe title="${name}" data-src="${src}" data-wide="${wide}" src="${src}"></iframe>`
+    )
+  }
+  d.showModal();
+  fitBig()
+}
+
+/* no scrolling: a long text first takes some room from the drawing (phone), then gets slightly smaller */
+let cut = 0;
+
+function fit() {
+  const t = $('#text'), m = $('.mob'), f = RUN[cur()[1]];
+  if (m) {
+    m.innerHTML = small && f ? '<button type="button" class="do">Open it</button>' : '';
+    if (m.firstChild) m.firstChild.onclick = () => openBig(f[0], f[3])
+  }
+  t.style.top = t.style.fontSize = '';
+  const over = () => t.scrollHeight - t.clientHeight;
+  let c = 0;
+  if (small) {
+    if (over() > 0) {
+      c = Math.min(over(), Math.round(H * .11));
+      t.style.top = `calc(var(--top) + 25vh - ${c}px)`
+    }
+    B.h = H * .25 - 4 - c
+  }
+  for (let z = parseFloat(getComputedStyle(t).fontSize); z > 12.5 && over() > 0;) {
+    z -= .25;
+    t.style.fontSize = z + 'px'
+  }
+  t.classList.toggle('more', over() > 1);
+  const was = cut;
+  cut = c;
+  return was !== c
+}
+
+function app() {
+  const f = RUN[cur()[1]], on = !!f && !small, p = $('#phone');
+  if (on) {
+    if (p.dataset.src !== f[0]) {
+      p.dataset.src = f[0];
+      p.innerHTML = `<iframe title="${f[3]}" src="${f[0]}" style="width:${f[1]}px;height:${f[2]}px"></iframe>`
+    }
+    const b = phoneBox();
+    Object.assign(p.style, {
+      width: b.w + 'px',
+      height: b.h + 'px',
+      left: B.x + B.w / 2 - b.w / 2 + 'px',
+      top: B.y + B.h / 2 - b.h / 2 + 'px'
+    });
+    p.firstChild.style.transform = `scale(${b.k})`
+  }
+  p.classList.toggle('show', on);
+  document.querySelectorAll('[data-open]').forEach(b =>
+    b.onclick = () => openBig(b.dataset.open, b.textContent, +b.dataset.wide))
+}
+
+/* ---------- going around ---------- */
+const nextOf = () =>
+    step < PAGES[page].steps.length - 1 ? [page, step + 1]
+      : page < PAGES.length - 1 ? [page + 1, 0]
+      : null,
+  prevOf = () =>
+    step ? [page, step - 1] : page ? [page - 1, PAGES[page - 1].steps.length - 1] : null;
+
+const url = (p, s) => '#' + PAGES[p].id + (s ? '-' + (s + 1) : '');
+
+const go = a => {
+  if (a) location.hash = url(...a)
+};
+
+function bar() {
+  const G = [...new Set(PAGES.map(p => p.g))];
+  $('#bar').innerHTML = G.map(q => {
+    const L = PAGES.map((p, i) => [p, i]).filter(x => x[0].g === q);
+    return `<div class="grp" style="--n:${L.length}"><span>${q||'&nbsp;'}</span><div>${L.map(([p,i])=>`<a href="${url(i,0)}" data-i="${i}">${p.nav}<small>${p.date}</small></a>`).join('')}</div></div>`
+  }).join('') +
+    `<button type="button" id="all"></button><div class="go"><button type="button" id="back" aria-label="Back">‹</button><button type="button" id="next"></button></div>`;
+  $('#next').onclick = () => go(nextOf() || [0, 0]);
+  $('#back').onclick = () => go(prevOf());
+  $('#all').onclick = () => document.body.classList.add('list');
+  $('#bar').addEventListener('click', e => {
+    if (e.target.closest('a')) document.body.classList.remove('list')
+  })
+}
+
+function show() {
+  document.body.classList.remove('list');
+  if ($('#big').open) $('#big').close();
+  const [id, s] = location.hash.slice(1).split('-'),
+    p = Math.max(0, PAGES.findIndex(x => x.id === id)),
+    st = Math.min(PAGES[p].steps.length, Math.max(1, +s || 1)) - 1,
+    moved = p !== page || !T;
+  page = p;
+  step = st;
+  seen.add(p);
+  const P = PAGES[p], c = P.steps[st], n = nextOf();
+  document.body.classList.toggle('light', !!P.light);
+  const tx = $('#text'), h = P.h1 ? 'h1' : 'h2';
+  if (moved)
+    tx.innerHTML =
+      (P.role
+        ? `<div class="meta"><span><b>${P.role}</b>${P.where?'<i>'+P.where+'</i>':''}</span><span>${P.when}</span></div>`
+        : '') +
+      `<${h}>${P.title}</${h}>` +
+      (P.steps.length > 1
+        ? `<div class="tabs" role="tablist">${P.steps.map((x,i)=>`<button type="button" role="tab" data-s="${i}">${x[0]}</button>`).join('')}</div>`
+        : '') +
+      '<div class="body" role="tabpanel"></div>';
+  tx.querySelectorAll('[data-s]').forEach((b, i) => {
+    b.setAttribute('aria-selected', i === st);
+    b.onclick = () => go([page, i])
+  });
+  const b = tx.querySelector('.body');
+  b.innerHTML = c[2];
+  const a = moved ? tx : b;
+  a.classList.remove('swap');
+  void a.offsetWidth;
+  a.classList.add('swap');
+  tx.scrollTop = 0;
+  const re = fit();
+  document.querySelectorAll('.grp a').forEach(x => {
+    const i = +x.dataset.i;
+    x.classList.toggle('on', i === p);
+    x.classList.toggle('seen', seen.has(i));
+    i === p ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')
+  });
+  $('#next').innerHTML = n
+    ? `<small>Next${n[0]!==p?' page':''}</small><b>${n[0]===p?PAGES[p].steps[n[1]][0]:PAGES[n[0]].nav}</b>`
+    : '<small>That was all</small><b>Back to the start</b>';
+  $('#back').disabled = !prevOf();
+  $('#all').innerHTML = `<small>All pages, ${p+1} of ${PAGES.length}</small><b>${P.nav}</b>`;
+  document.title = (p ? P.title + ' · ' : '') + 'Sérgio Medeiro';
+  $('#said').textContent = P.title + (c[0] ? ', ' + c[0] : '');
+  const same = T0 === c[1];
+  yaw = pit = vy = vp = 0;
+  if (!same || moved || re) {
+    if (c[1] === 'cube') ST.cube = p ? 1 : (T ? 1 : 0);
+    draw3(moved ? 1 : .35);
+    if (c[1] === 'cube' && !ST.cube)
+      setTimeout(() => {
+        if (T0 === 'cube' && !ST.cube) {
+          ST.cube = 1;
+          draw3(0)
+        }
+      }, still ? 0 : 1100)
+  }
+  app()
+}
+
+/* ---------- drawing ---------- */
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!T || now - last < 12 || $('#big').open) return;
+  const ms = Math.min(900, Math.max(1, now - last)), dt = ms / 16.7;
+  last = now;
+  const lite = document.body.classList.contains('light'),
+    gi = lite ? [12, 13, 15] : [236, 236, 234],
+    gb = lite ? [236, 235, 232] : [12, 13, 15],
+    e = still ? 1 : 1 - Math.pow(.86, dt);
+  for (let i = 0; i < 3; i++) {
+    ink[i] += (gi[i] - ink[i]) * e;
+    bgc[i] += (gb[i] - bgc[i]) * e
+  }
+  const hot = lite ? [63, 118, 194] : [100, 150, 221], L = 15, pal = [[], []];
+  for (let q = 0; q <= L; q++) {
+    const m = q / L * .66;
+    for (let h = 0; h < 2; h++) {
+      const c = h ? hot : ink;
+      pal[h].push(`rgb(${c.map((v,i)=>Math.round(v+(bgc[i]-v)*m))})`)
+    }
+  }
+  if (!still) turn += T.spin * ms / 1000;
+  if (!drag) {
+    yaw += vy * dt;
+    pit += vp * dt;
+    const f = Math.pow(.955, dt);
+    vy *= f;
+    vp *= f;
+    if (T.flat || T.sway) {
+      const r = Math.pow(.97, dt);
+      yaw *= r;
+      pit *= r
+    }
+  }
+  pit = Math.max(-1.3, Math.min(1.3, pit));
+  const look = T.still || still ? 0 : 1,
+    ay = T.still ? 0 : T.ry + (T.spin ? turn : 0) + yaw + px * .22 * look,
+    ax = T.still ? 0 : T.rx + pit + py * .16 * look,
+    cy1 = Math.cos(ay),
+    sy1 = Math.sin(ay),
+    cp = Math.cos(ax),
+    sp = Math.sin(ax),
+    ox = B.x + B.w / 2,
+    oy = B.y + B.h / 2,
+    FO = 1150,
+    Rz = S() * .55,
+    fx = T.flat ? Math.max(.2, Math.abs(cy1)) : 1,
+    fy = T.flat ? Math.max(.2, Math.abs(cp)) : 1,
+    rad = small ? 54 : 92,
+    t = now / 1000,
+    kf = Math.pow(.9, dt);
+  for (let i = 0; i < N; i++) {
+    const k = still ? 1 : 1 - Math.pow(1 - speed[i], dt),
+      ty = T.dyn ? T.dyn(i, still ? 0 : t) : T.y[i];
+    cx[i] += (T.x[i] - cx[i]) * k;
+    cy[i] += (ty - cy[i]) * (T.dyn ? Math.min(1, k * 2.4) : k);
+    cz[i] += (T.z[i] - cz[i]) * k;
+    cw[i] += (T.w[i] - cw[i]) * k;
+    ch[i] += (T.h[i] - ch[i]) * k;
+    ca[i] += (T.a[i] - ca[i]) * k;
+    kick[i] *= kf;
+    const X = cx[i] * cy1 + cz[i] * sy1,
+      Z = cz[i] * cy1 - cx[i] * sy1,
+      Y = cy[i] * cp - Z * sp,
+      Q = cy[i] * sp + Z * cp + kick[i],
+      m = FO / Math.max(180, FO + Q);
+    let u = ox + X * m, v = oy + Y * m;
+    const dx = u - mx, dy = v - my, d = dx * dx + dy * dy;
+    if (d < rad * rad && !still && !drag && !T.still) {
+      const q = Math.sqrt(d) || 1, f = (rad - q) / q * .5;
+      u += dx * f;
+      v += dy * f
+    }
+    sx[i] = u;
+    sy[i] = v;
+    ss[i] = m;
+    key[i] = Q
+  }
+  if (!T.flat) ord.sort((a, b) => key[b] - key[a]);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  let fs = '', al = -1;
+  for (let j = 0; j < N; j++) {
+    const i = ord[j];
+    if (ca[i] < .03 || cw[i] < .25) continue;
+    const q = T.flat ? 0 : Math.max(0, Math.min(L, Math.round((key[i] + Rz) / (2 * Rz) * L))),
+      c = pal[T.t[i]][q];
+    if (c !== fs) {
+      fs = c;
+      g.fillStyle = c
+    }
+    const a = Math.round(ca[i] * 20) / 20;
+    if (a !== al) {
+      al = a;
+      g.globalAlpha = a
+    }
+    const w = cw[i] * ss[i] * fx, h = ch[i] * ss[i] * fy;
+    g.fillRect(sx[i] - w / 2, sy[i] - h / 2, w, h)
+  }
+  g.globalAlpha = 1;
+  T.proj = (x, y, z) => {
+    const X = x * cy1 + z * sy1,
+      Z = z * cy1 - x * sy1,
+      Y = y * cp - Z * sp,
+      Q = y * sp + Z * cp,
+      m = FO / Math.max(180, FO + Q);
+    return [ox + X * m, oy + Y * m]
+  };
+  if (T.labels.length) {
+    g.fillStyle = lite ? '#33383c' : '#c5c9cd';
+    g.font = `600 ${small?13:16}px Archivo,Arial`;
+    g.textAlign = T.left ? 'left' : 'center';
+    for (const l of T.labels) {
+      const p = T.proj(l[1], l[2], l[3]);
+      g.lineWidth = 7;
+      g.lineJoin = 'round';
+      g.strokeStyle = `rgb(${bgc.map(Math.round)})`;
+      g.strokeText(l[0], p[0], p[1]);
+      g.fillText(l[0], p[0], p[1])
+    }
+  }
+}
+
+const near = (x, y, max) => {
+  if (!T || !T.cl || !T.proj) return null;
+  let b = null, bd = max * max;
+  for (const c of T.cl) {
+    const p = T.proj(c[0], c[1], c[2]), d = (p[0] - x) ** 2 + (p[1] - y) ** 2;
+    if (d < bd) {
+      bd = d;
+      b = c
+    }
+  }
+  return b
+};
+
+cv.addEventListener('pointerdown', e => {
+  if (e.clientX > B.x + B.w + 30 && !small) return;
+  drag = { x: e.clientX, y: e.clientY, m: 0 };
+  cv.setPointerCapture(e.pointerId);
+  cv.style.cursor = 'grabbing'
+});
+addEventListener('pointermove', e => {
+  px = (e.clientX / W - .5) * 2;
+  py = (e.clientY / H - .5) * 2;
+  if (e.pointerType !== 'touch') {
+    mx = e.clientX;
+    my = e.clientY
+  }
+  if (drag) {
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    drag.m += Math.abs(dx) + Math.abs(dy);
+    if (T && !T.still) {
+      yaw -= dx * .008;
+      pit += dy * .006;
+      vy = -dx * .004;
+      vp = dy * .003
+    }
+  } else if (T && T0 === 'months') {
+    const c = near(e.clientX, e.clientY, 34);
+    hint(c ? c[3] : '')
+  } else if (e.target === cv) cv.style.cursor = ACT[T0] ? 'pointer' : 'grab'
+});
+addEventListener('pointerup', e => {
+  if (!drag) return;
+  const click = drag.m < 7;
+  drag = null;
+  cv.style.cursor = '';
+  if (click && ACT[T0]) {
+    ACT[T0](near(e.clientX, e.clientY, 70));
+    draw3(T0 === 'cube' ? .9 : .3)
+  } else if (click && !T.still && !still) {
+    for (let i = 0; i < N; i++) kick[i] = -R[i + N] * 420
+  }
+});
+addEventListener('pointercancel', () => drag = null);
+document.addEventListener('pointerleave', () => { mx = my = -1e4 });
+addEventListener('keydown', e => {
+  if ($('#big').open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+    e.preventDefault();
+    go(nextOf())
+  }
+  if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    go(prevOf())
+  }
+  if (e.key === 'Escape') document.body.classList.remove('list')
+});
+/* a swipe on the text of a phone goes on or back */
+{
+  let q = null;
+  const t = $('#text');
+  t.addEventListener(
+    'touchstart',
+    e => q = [e.touches[0].clientX, e.touches[0].clientY],
+    { passive: true }
+  );
+  t.addEventListener(
+    'touchend',
+    e => {
+      if (!q) return;
+      const x = e.changedTouches[0].clientX - q[0],
+        y = e.changedTouches[0].clientY - q[1];
+      q = null;
+      if (Math.abs(x) > 60 && Math.abs(x) > Math.abs(y) * 1.6) go(x < 0 ? nextOf() : prevOf())
+    },
+    { passive: true }
+  )
+}
+$('#big button').onclick = () => $('#big').close();
+
+function size() {
+  W = innerWidth;
+  H = innerHeight;
+  small = W <= 900;
+  dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  const cs = getComputedStyle(document.documentElement),
+    pad = Math.max(18, Math.min(68, W * .036)),
+    top = parseFloat(cs.getPropertyValue('--top')),
+    b = parseFloat(cs.getPropertyValue('--bar'));
+  B = small
+    ? { x: 18, y: top, w: W - 36, h: H * .25 - 4 }
+    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - 46 };
+  if (T) {
+    fit();
+    draw3(0);
+    app()
+  }
+  fitBig()
+}
+
+addEventListener('resize', size);
+addEventListener('hashchange', show);
+Object.assign(MAKE, {
+  playpaid: MAKE.phone,
+  playrules: MAKE.phone,
+  playflat: MAKE.phone,
+  playaddon: MAKE.phone
+});
+Object.assign(HINT, {
+  playpaid: () => '<b>Press the payments</b> and switch how they are counted.',
+  playrules: () => '<b>You are the AI.</b> Pick something to do.',
+  playflat: () => '<b>Switch things on</b> and see how much it helps.',
+  playaddon: () => '<b>One button.</b> Keep the whole team covered.'
+});
+bar();
+size();
+for (let i = 0; i < N; i++) {
+  cx[i] = (R[i] - .5) * W * 1.4;
+  cy[i] = (R[i + N] - .5) * H * 1.4;
+  cz[i] = (R[i + 2 * N] - .5) * 1400;
+  ca[i] = still ? 1 : 0;
+  cw[i] = ch[i] = 4
+}
+/* start once the lettering is here, or after a moment without it; if it comes later, measure again */
+const sheet = $('#lettering'),
+  linked = sheet.media === 'all'
+    ? Promise.resolve()
+    : new Promise(r => {
+      sheet.addEventListener('load', r);
+      sheet.addEventListener('error', r)
+    });
+const letters = linked.then(() => Promise.all([
+  document.fonts.load('900 expanded 100px Archivo', 'OBRIGADOLÁHE2+=4'),
+  document.fonts.load('760 40px Archivo', 'a')
+])).catch(() => {});
+Promise.race([letters, new Promise(r => setTimeout(r, 1500))]).then(() => {
+  show();
+  requestAnimationFrame(frame)
+});
+document.fonts.addEventListener('loadingdone', () => {
+  if (T) size()
+});

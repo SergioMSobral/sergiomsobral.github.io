@@ -1,0 +1,504 @@
+:root {
+  --bg: #0c0d0f;
+  --ink: #ececea;
+  --soft: #9ba1a7;
+  --line: #2b2f34;
+  --hot: #8ab2ea;
+  --fill: #8ab2ea;
+  --onfill: #0c0d0f;
+  --pad: clamp(18px,3.6vw,68px);
+  --bar: 96px;
+  --top: 56px
+}
+
+body.light {
+  --bg: #ecebe8;
+  --ink: #0c0d0f;
+  --soft: #565b60;
+  --line: #c6c6c2;
+  --hot: #2f61a6
+}
+
+* { box-sizing: border-box; min-width: 0 }
+html, body { height: 100%; overflow: hidden }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 clamp(15px, 2.15vh, 20px)/1.52 Archivo, Bahnschrift, Arial, sans-serif;
+  transition: background .45s, color .45s
+}
+
+a {
+  color: inherit;
+  text-underline-offset: .22em;
+  text-decoration-thickness: 1px
+}
+
+a:hover { text-decoration-thickness: 3px }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left
+}
+
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 3px }
+
+#c {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none
+}
+
+header {
+  position: fixed;
+  z-index: 4;
+  inset: 0 0 auto;
+  height: var(--top);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 var(--pad);
+  pointer-events: none
+}
+
+header > * { pointer-events: auto }
+
+header b {
+  font-weight: 700;
+  font-stretch: 112%;
+  font-size: 18px
+}
+
+header a { font-size: 16px; padding: 10px 0 }
+
+#text {
+  position: fixed;
+  z-index: 3;
+  left: 51vw;
+  right: var(--pad);
+  top: var(--top);
+  bottom: var(--bar);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  padding: 6px 0
+}
+
+#text > * { flex: none; max-width: 700px }
+
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  color: var(--soft);
+  font-size: .88em;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 2.2vh
+}
+
+.meta b { color: var(--ink); font-weight: 650 }
+.meta i { display: block; font-style: normal }
+.meta span:last-child { flex: none }
+
+h1, h2 {
+  margin: 0;
+  font-weight: 760;
+  font-stretch: 113%;
+  font-size: clamp(27px, min(3.1vw, 5.6vh), 58px);
+  line-height: 1.04;
+  letter-spacing: -.022em;
+  text-wrap: balance
+}
+
+.tabs {
+  display: flex;
+  gap: 0;
+  margin: 2.6vh 0 0;
+  border-bottom: 1px solid var(--line)
+}
+
+.tabs button {
+  flex: 1 1 auto;
+  padding: 9px 14px 9px 0;
+  color: var(--soft);
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  font-size: .94em;
+  line-height: 1.25
+}
+
+.tabs button:hover { color: var(--ink); border-color: var(--soft) }
+
+.tabs button[aria-selected=true] {
+  color: var(--ink);
+  font-weight: 650;
+  border-color: var(--hot)
+}
+
+.body { min-height: 35vh; padding-top: 2vh }
+.body p { margin: 0 0 .95em; text-wrap: pretty }
+/* one sentence, one line; the wider space is a new topic */
+.body p > span { display: block }
+.body p > span + span { margin-top: .38em }
+/* the first page has no tabs: larger text */
+h1 + .body {
+  font-size: 1.16em;
+  line-height: 1.5;
+  padding-top: 3vh
+}
+
+.body q {
+  display: block;
+  quotes: "“" "”";
+  font-style: italic;
+  font-size: 1.12em;
+  line-height: 1.38;
+  margin: 2vh 0 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--hot)
+}
+
+/* a principle of mine, not a quotation */
+.body .say {
+  font-size: 1.1em;
+  font-weight: 600;
+  line-height: 1.38;
+  margin: 2vh 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--hot)
+}
+
+.body .do {
+  display: inline-block;
+  border: 2px solid var(--ink);
+  padding: .45em .9em;
+  font-weight: 650
+}
+
+.body .do:hover { background: var(--ink); color: var(--bg) }
+.swap { animation: swap .42s cubic-bezier(.2, .7, .2, 1) }
+
+@keyframes swap {
+  from { opacity: 0; transform: translateX(26px) }
+}
+
+#hint {
+  position: fixed;
+  z-index: 3;
+  left: var(--pad);
+  max-width: 43vw;
+  background: var(--bg);
+  padding: 1px 8px 1px 0;
+  transition: background .45s;
+  bottom: calc(var(--bar) + 10px);
+  font-size: .85em;
+  color: var(--soft);
+  pointer-events: none
+}
+
+#hint b { color: var(--ink); font-weight: 650 }
+
+#bar {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  height: var(--bar);
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  transition: background .45s;
+  padding-left: var(--pad)
+}
+
+.grp {
+  display: flex;
+  flex-direction: column;
+  flex: var(--n) 1 0;
+  padding: 9px 14px 9px 0
+}
+
+.grp > span {
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.2;
+  padding-bottom: 6px;
+  white-space: nowrap
+}
+
+.grp > div {
+  flex: 1;
+  display: flex;
+  gap: 3px
+}
+
+.grp a {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+  text-decoration: none;
+  padding: 6px 7px;
+  border-top: 4px solid var(--line);
+  font-size: 13.5px;
+  line-height: 1.15;
+  overflow: hidden;
+  transition: background .2s
+}
+
+.grp a small {
+  font-size: 12px;
+  color: var(--soft);
+  white-space: nowrap
+}
+
+.grp a.seen { border-color: var(--soft) }
+.grp a:hover { background: var(--line) }
+
+.grp a.on {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--hot);
+  font-weight: 650
+}
+
+.grp a.on small {
+  color: inherit;
+  font-weight: 400;
+  opacity: .75
+}
+
+.go { flex: none; display: flex }
+
+#back {
+  width: 56px;
+  text-align: center;
+  font-size: 24px;
+  border-left: 1px solid var(--line)
+}
+
+#back:hover { background: var(--line) }
+#back:disabled { opacity: .25; cursor: default }
+
+#next {
+  width: clamp(180px, 17vw, 290px);
+  background: var(--fill);
+  color: var(--onfill);
+  padding: 12px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.2
+}
+
+#next small { font-size: 13px }
+#next b { font-size: 19px; font-weight: 700 }
+#next:hover { background: var(--ink); color: var(--bg) }
+#all { display: none }
+
+#said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%)
+}
+
+/* a text that is still too long scrolls, and shows that it does */
+.more {
+  scrollbar-width: thin !important;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 26px), transparent)
+}
+
+#phone {
+  position: fixed;
+  z-index: 2;
+  overflow: hidden;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .5s .25s
+}
+
+#phone.show { opacity: 1; visibility: visible }
+
+#phone iframe {
+  border: 0;
+  width: 393px;
+  height: 780px;
+  transform-origin: 0 0;
+  display: block
+}
+
+#who {
+  position: fixed;
+  z-index: 2;
+  display: none
+}
+
+#who.show { display: block }
+
+#who button {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  font-weight: 650;
+  line-height: 1.2
+}
+
+#who span {
+  display: block;
+  font-weight: 400;
+  font-size: .8em;
+  color: var(--soft)
+}
+
+#who .no span { color: var(--hot) }
+
+dialog {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: #000
+}
+
+dialog[open] { display: flex; flex-direction: column-reverse }
+
+dialog iframe {
+  border: 0;
+  width: 100%;
+  flex: 1;
+  display: block
+}
+
+dialog button {
+  flex: none;
+  background: #8ab2ea;
+  color: #0c0d0f;
+  padding: 12px 16px;
+  font-weight: 650;
+  text-align: center
+}
+
+@media (min-width: 901px) and (max-width: 1250px) {
+  .grp a small { display: none }
+  .grp a { font-size: 12.5px; padding: 6px 4px }
+  .grp { padding-right: 8px }
+}
+
+@media (max-width: 900px) {
+  :root { --bar: 66px; --top: 46px }
+  body { font-size: clamp(14px, 2vh, 16.5px); line-height: 1.45 }
+
+  #text {
+    left: var(--pad);
+    top: calc(var(--top) + 25vh);
+    justify-content: flex-start;
+    padding-bottom: 12px
+  }
+
+  #hint { display: none }
+  .meta { margin-bottom: 10px; padding-bottom: 6px }
+  .meta i { display: none }
+  h1, h2 { font-size: clamp(22px, 3.6vh, 31px) }
+  .tabs { margin-top: 10px }
+  .tabs button { padding: 11px 8px 11px 0; font-size: 13px }
+  #who button { white-space: nowrap; line-height: 1 }
+
+  #who span {
+    display: inline;
+    margin-left: 4px;
+    font-size: 11px
+  }
+
+  .body { min-height: 0; padding-top: 10px }
+  .body p { margin-bottom: 1.6vh }
+  h1 + .body { font-size: 1.08em; padding-top: 12px }
+  .body p > span + span { margin-top: .15em }
+  .body q, .body p[style] { margin-top: 1.4vh !important }
+  #bar { padding: 0 }
+  .grp { display: none }
+
+  #all {
+    display: block;
+    flex: 1;
+    padding: 8px 14px;
+    line-height: 1.2;
+    order: 1
+  }
+
+  #all small {
+    display: block;
+    color: var(--soft);
+    font-size: 12px
+  }
+
+  #all b { font-weight: 650; font-size: 15px }
+  .go { order: 2 }
+  #back { width: 46px }
+  #next { width: 42vw; padding: 8px 12px }
+
+  #next b {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis
+  }
+
+  body.list #bar {
+    height: auto;
+    top: 0;
+    flex-wrap: wrap;
+    overflow: auto;
+    align-content: flex-start;
+    padding: 14px var(--pad) 0
+  }
+
+  body.list .grp {
+    display: flex;
+    flex: 1 1 100%;
+    padding: 0 0 14px
+  }
+
+  body.list .grp > div { flex: none; flex-direction: column }
+
+  body.list .grp a {
+    flex: none;
+    overflow: visible;
+    flex-direction: row;
+    font-size: 16px;
+    padding: 9px 8px;
+    border-top-width: 1px
+  }
+
+  body.list .go, body.list #all { display: none }
+}
+
+/* a phone on its side: the text takes the whole screen */
+@media (max-width: 900px) and (max-height: 480px) {
+  #c, #who { display: none !important }
+  #text { top: var(--top) !important }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swap { animation: none }
+  body, #bar { transition: none }
+}
