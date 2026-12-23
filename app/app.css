@@ -5,7 +5,7 @@
   --c3: #3a3a3c;
   --l1: #fff;
   --l2: rgba(235,235,245,.62);
-  --l3: rgba(235,235,245,.36);
+  --l3: rgba(235,235,245,.5);
   --sep: rgba(255,255,255,.085);
   --esat: env(safe-area-inset-top,0px);
   --esab: env(safe-area-inset-bottom,0px);
