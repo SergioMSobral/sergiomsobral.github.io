@@ -221,7 +221,7 @@ const MAKE = {
     for (let i = 0; i < 3600; i++) {
       const o = ODD.has(i) && !ST.check;
       put(
-        T, ((i / q | 0) - (c - 1) / 2) * s, ((i % q) - (q - 1) / 2) * s, o ? -(small ? S() * .16 : 150) * (1 + .6 * R[i]) : 0,
+        T, ((i / q | 0) - (c - 1) / 2) * s, ((i % q) - (q - 1) / 2) * s, o ? -(small ? S() * .16 : Math.min(150, W * .125)) * (1 + .6 * R[i]) : 0,
         o ? s * 1.9 : s * .84, o ? 1 : 0
       )
     }
