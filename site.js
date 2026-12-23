@@ -178,7 +178,7 @@ $('#big').addEventListener('close', () => {
    slightly smaller, and on a very small phone it takes the place of the drawing.
    Phone on its side: a short text takes the left half and the drawing the right half; a long one takes both. */
 let room = 0, plan = '', tall = 0, long = false, top0 = 0;
-const COMFORT = 13.25, SMALLEST = 12.5, LOWEST = 78;
+const COMFORT = 13.25, SMALLEST = 12.5, LOWEST = 98;
 
 function button() {
   const m = $('.mob'), f = RUN[cur()[1]];
@@ -196,8 +196,11 @@ function caption(x, w, foot) {
   return e.offsetHeight + 3
 }
 
+/* a phone on its side, or a window just as low */
+const flat = () => W <= 1000 && H <= (W < 560 ? 480 : 540);
+
 function fit() {
-  const t = $('#text'), b = t.querySelector('.body'), body = document.body, side = W <= 1000 && H <= 480,
+  const t = $('#text'), b = t.querySelector('.body'), body = document.body, side = flat(),
     was = [B.x, B.y, B.w, B.h, body.className].join(), here = [page, W, H, fonts].join();
   const over = () => t.scrollHeight - t.clientHeight,
     smaller = low => {
@@ -238,8 +241,9 @@ function fit() {
         b.style.fontSize = ''
       } else {
         const y = b.getBoundingClientRect().top + 8, x = W * .53;
-        const r = t.getBoundingClientRect(), w = r.right - x;
-        B = { x, y, w, h: r.bottom - y - 6 - caption(x, w, r.bottom - 6) }
+        /* not where it is on the screen: a new page may still be sliding in */
+        const w = t.offsetLeft + t.offsetWidth - x, end = t.getBoundingClientRect().bottom - 6;
+        B = { x, y, w, h: end - y - caption(x, w, end) }
       }
     }
     smaller(SMALLEST);
@@ -276,7 +280,7 @@ function fit() {
       b.innerHTML = x[2];
       button();
       b.style.fontSize = '';
-      let h = b.offsetHeight;
+      let h = Math.ceil(b.getBoundingClientRect().height);
       if (top + h > area - low && size > COMFORT) {
         b.style.fontSize = COMFORT + 'px';
         h = Math.max(area - low - top, b.offsetHeight)
@@ -596,7 +600,7 @@ function frame(now) {
   };
   if (T.labels.length) {
     g.fillStyle = lite ? '#33383c' : '#c5c9cd';
-    g.font = `600 ${small && (W < 600 || H <= 480) ? 13 : 16}px Archivo,Arial`;
+    g.font = `600 ${small && (W < 600 || flat()) ? 13 : 16}px Archivo,Arial`;
     g.textAlign = T.left ? 'left' : 'center';
     for (const l of T.labels) {
       const p = T.proj(l[1], l[2], l[3]);
@@ -725,7 +729,7 @@ $('#big button').onclick = () => $('#big').close();
 function size() {
   W = innerWidth;
   H = innerHeight;
-  small = W <= 900 || W <= 1000 && H <= 480;
+  small = W <= 900 || flat();
   dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr;
   cv.height = H * dpr;
