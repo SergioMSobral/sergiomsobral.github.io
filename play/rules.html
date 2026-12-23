@@ -39,6 +39,19 @@
   [hidden] { display:none !important; }
   #count { font-weight:bold; }
   footer { font-size:12px; }
+  /* a phone on its side: two columns */
+  @media (max-height:430px) and (min-width:540px) {
+    main { display:grid; grid-template-columns:1.5fr 1fr; grid-template-rows:auto minmax(28px,1fr) auto 44px auto; grid-template-areas:"t p" "l s" "l y" "l a" "f c"; gap:5px 18px; max-width:820px; padding:6px 12px; }
+    h1 { font-size:20px; }
+    h1 + p { grid-area:p; align-self:end; }
+    #list { grid-area:l; align-content:start; grid-template-columns:repeat(3,1fr); }
+    #list button { min-height:42px; }
+    #stage { grid-area:s; max-height:none; }
+    #say { grid-area:y; }
+    #actions { grid-area:a; }
+    #count { grid-area:c; font-size:12px; align-self:end; }
+    footer { grid-area:f; align-self:end; }
+  }
 </style>
 </head>
 <body>
