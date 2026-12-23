@@ -1,0 +1,18 @@
+#!/bin/bash
+# One imitation device: every screen upright, then on its side. sim.sh "<device type>" <short name>
+TYPE="$1"; NAME="$2"; RT="$3"; U=http://127.0.0.1:8746
+[ -z "$RT" ] && RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];print(sorted(r,key=lambda x:[int(v) for v in x['version'].split('.')])[-1]['identifier'])")
+ID=$(xcrun simctl create "$NAME" "$TYPE" "$RT") || { echo "$NAME: cannot make $TYPE on $RT"; exit 0; }
+echo "$NAME: $TYPE, $RT, $ID"; echo "$ID $NAME" > /tmp/device
+xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
+open -a Simulator --args -CurrentDeviceUDID "$ID"; sleep 8
+count(){ if [ -f $OUT/results.txt ]; then grep -c "\"test\":\"$1" $OUT/results.txt || true; else echo 0; fi; }
+waitfor(){ for i in $(seq 1 $2); do [ "$(count "$1")" -gt 0 ] && return 0; sleep 2; done; echo "$1: no answer"; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__noanswer_$1.png"; return 1; }
+xcrun simctl openurl "$ID" "$U/warm.html"; sleep 12
+xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-up"; waitfor "$NAME-up" 150
+xcrun simctl openurl "$ID" "$U/demos.html?b=$NAME"; waitfor "demos $NAME" 40
+xcrun simctl openurl "$ID" "$U/real/app/index.html"; sleep 5; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__app.png"
+osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 123 using command down' || osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu "Device" of menu bar 1'
+sleep 3
+xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-side"; waitfor "$NAME-side" 150
+xcrun simctl shutdown "$ID"
