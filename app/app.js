@@ -186,6 +186,8 @@ const App = {
       if (S.tab === 'se' && Find.q) return Find.set('');
       if (Nav.depth() > 1) return Nav.back();
       if (S.tab !== 'sp') return Tab.go('sp');
+      /* opened large on the website: close it there */
+      if (Geo.real && parent !== window) return parent.postMessage('close', '*');
       return Home.goHome && !Geo.real && Home.goHome();
     }
     if (typing) {

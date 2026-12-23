@@ -8,6 +8,11 @@ const vis = (id, on) => {
   else e.setAttribute('aria-hidden', 'true');
 };
 
+/* what is hidden from a screen reader is also out of reach of the Tab key */
+new MutationObserver((list) => list.forEach(({ target: e }) => {
+  if (e.matches('.tab, .page')) e.toggleAttribute('inert', e.getAttribute('aria-hidden') === 'true');
+})).observe(document.documentElement, { attributes: true, attributeFilter: ['aria-hidden'], subtree: true });
+
 const wallpaper = () => h('div.wall', h('i.w1'), h('i.w2'), h('i.w3'), h('i.w4'));
 
 const Widgets = {
