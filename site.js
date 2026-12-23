@@ -1,4 +1,5 @@
 /* Moving between the pages, fitting the text to the screen, and the animation. */
+let most = .4, fonts = 0;
 let T = null, T0 = '', page = 0, step = 0, mx = -1e4, my = -1e4, px = 0, py = 0, yaw = 0, pit = 0,
   vy = 0, vp = 0, turn = 0, drag = null, last = 0,
   ink = [236, 236, 234],
@@ -27,23 +28,42 @@ const cur = () => PAGES[page].steps[step];
 if (!$('#big').showModal)
   Object.assign($('#big'), {
     showModal() { this.open = true; this.setAttribute('open', '') },
-    close() { this.open = false; this.removeAttribute('open') }
+    close() {
+      if (!this.open) return;
+      this.open = false;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'))
+    },
+    byHand: true
   });
 
 function draw3(burst) {
   const f = cur()[1];
   T0 = f;
   T = MAKE[f]();
+  wake();
   if (!still)
     for (let i = 0; i < N; i++) kick[i] = burst ? -(R[i + N] * R[i + N]) * 760 * burst : kick[i];
   hint()
 }
 
+/* the line under the drawing; on a phone there is only room for what it says about this drawing */
+const line = k => small ? HINT[k]().replace(D, '') : HINT[k]();
+
 function hint(s) {
-  const t = s || HINT[T0]();
+  const t = s || line(T0);
   if (t !== tip) {
     tip = t;
     $('#hint').innerHTML = t
+  }
+  cv.tabIndex = ACT[T0] ? 0 : -1;
+  if (ACT[T0]) {
+    cv.setAttribute('role', 'button');
+    cv.setAttribute('aria-label', $('#hint').textContent);
+    cv.removeAttribute('aria-hidden')
+  } else {
+    cv.removeAttribute('role');
+    cv.setAttribute('aria-hidden', 'true')
   }
   const pd = T0 === 'paid';
   $('#who').classList.toggle('show', pd);
@@ -70,7 +90,7 @@ function people() {
     });
   [...w.children].forEach((e, q) => {
     const f = FR[q];
-    e.style.top = q * rh + 'px';
+    e.style.top = q * rh - (small ? rh * .18 : 0) + 'px';
     e.style.height = rh * (small ? 1 : .64) + 'px';
     e.className = f[1] ? '' : 'no';
     e.setAttribute('aria-pressed', !!f[1]);
@@ -83,12 +103,26 @@ function fitBig() {
   const f = $('#big iframe'), wide = f && +f.dataset.wide;
   if (!f) return;
   f.style.cssText = '';
-  if (!wide || W > 900) return;
-  const w = W,
-    h = $('#big').clientHeight - $('#big button').offsetHeight,
+  const r = Object.values(RUN).find(x => x[0] === f.dataset.src);
+  /* round the light demos, and while they load: the colour of the page, not black */
+  $('#big').style.background = r && r !== RUN.phone ? 'var(--bg)' : '';
+  if (!wide && !small) {
+    /* a computer: the size of a phone, in the middle, as large as the window allows */
+    if (!r) return;
+    const h = $('#big').clientHeight - $('#big button').offsetHeight,
+      k = Math.min((h - 24) / r[2], (W - 24) / r[1], 1.5);
+    f.style.cssText = `position:absolute;flex:none;transform-origin:0 0;width:${r[1]}px;height:${r[2]}px;left:${(W-r[1]*k)/2}px;top:${(h-r[2]*k)/2}px;transform:scale(${k})`;
+    return
+  }
+  if (!wide) return;
+  const e = getComputedStyle($('#big')),
+    l = parseFloat(e.paddingLeft) || 0,
+    o = parseFloat(e.paddingTop) || 0,
+    w = W - l - (parseFloat(e.paddingRight) || 0),
+    h = $('#big').clientHeight - o - $('#big button').offsetHeight,
     up = h > w,
     k = (up ? h : w) / wide;
-  f.style.cssText = `position:absolute;left:0;top:0;flex:none;transform-origin:0 0;width:${wide}px;height:${(up?w:h)/k}px;transform:${up?`translateX(${w}px) rotate(90deg) `:''}scale(${k})`
+  f.style.cssText = `position:absolute;left:${l}px;top:${o}px;flex:none;transform-origin:0 0;width:${wide}px;height:${(up?w:h)/k}px;transform:${up?`translateX(${w}px) rotate(90deg) `:''}scale(${k})`
 }
 
 function openBig(src, name, wide = 0) {
@@ -99,49 +133,187 @@ function openBig(src, name, wide = 0) {
     d.insertAdjacentHTML(
       'beforeend',
       `<iframe title="${name}" data-src="${src}" data-wide="${wide}" src="${src}"></iframe>`
-    )
+    );
+    /* Escape closes it from inside too; the app closes its own windows first, then says so */
+    f = d.querySelector('iframe');
+    f.onload = () => {
+      try {
+        f.contentWindow.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && !e.defaultPrevented) d.close()
+        })
+      } catch (e) {}
+    }
   }
   d.showModal();
+  history.pushState({ open: 1 }, '');
   fitBig()
 }
 
-/* no scrolling: a long text first takes some room from the drawing (phone), then gets slightly smaller */
-let cut = 0, room = .25;
+/* what is open has its own place in the history: the back button closes it, and the page stays */
+const opened = () => !!(history.state && history.state.open);
+if (opened()) history.replaceState(null, '');
+addEventListener('popstate', () => {
+  /* forward again to something that has been closed: stay on the page */
+  if (opened()) {
+    if (!$('#big').open && !document.body.classList.contains('list')) history.back();
+    return
+  }
+  if ($('#big').open) $('#big').close();
+  shut()
+});
+addEventListener('message', e => {
+  const f = $('#big iframe');
+  if (e.data === 'close' && f && e.source === f.contentWindow) $('#big').close()
+});
+$('#big').addEventListener('close', () => {
+  if (opened()) history.back();
+  const b = $('#text .do');
+  setTimeout(() => {
+    if (b && b.isConnected && !$('#text').contains(document.activeElement)) b.focus()
+  }, 0)
+});
+
+/* No scrolling. All the steps of a page are measured together, so the heading and the tabs stay where they are.
+   Phone: the drawing gets the height that the longest step leaves free. Then a text that is still too long gets
+   slightly smaller, and on a very small phone it takes the place of the drawing.
+   Phone on its side: a short text takes the left half and the drawing the right half; a long one takes both. */
+let room = 0, plan = '', tall = 0, long = false, top0 = 0;
+const COMFORT = 13.25, SMALLEST = 12.5, LOWEST = 98;
+
+function button() {
+  const m = $('.mob'), f = RUN[cur()[1]];
+  if (!m) return;
+  m.innerHTML = f ? '<button type="button" class="do">Open it</button>' : '';
+  if (m.firstChild) m.firstChild.onclick = () => openBig(f[0], f[3])
+}
+
+/* phone: the line goes right under the drawing; its height comes off the drawing */
+function caption(x, w, foot) {
+  const e = $('#hint');
+  tip = line(cur()[1]);
+  e.innerHTML = tip;
+  Object.assign(e.style, { left: x + 'px', width: w + 'px', bottom: H - foot + 'px' });
+  return e.offsetHeight + 3
+}
+
+/* a phone on its side, or a window just as low */
+const flat = () => W <= 1000 && H <= (W < 560 ? 480 : 540);
 
 function fit() {
-  const t = $('#text'), m = $('.mob'), f = RUN[cur()[1]];
-  if (m) {
-    m.innerHTML = small && f ? '<button type="button" class="do">Open it</button>' : '';
-    if (m.firstChild) m.firstChild.onclick = () => openBig(f[0], f[3])
-  }
-  t.style.top = t.style.fontSize = '';
-  document.body.classList.remove('bare');
+  const t = $('#text'), b = t.querySelector('.body'), body = document.body, side = flat(),
+    was = [B.x, B.y, B.w, B.h, body.className].join(), here = [page, W, H, fonts].join();
   const over = () => t.scrollHeight - t.clientHeight,
-    smaller = () => {
-      for (let z = parseFloat(getComputedStyle(t).fontSize); z > 12.5 && over() > 0;) {
-        z -= .25;
-        t.style.fontSize = z + 'px'
+    smaller = low => {
+      for (let z = parseFloat(getComputedStyle(b).fontSize); z > low && over() > 0;) {
+        z = Math.max(low, z - .25);
+        b.style.fontSize = z + 'px'
       }
     };
-  let c = 0;
-  if (small) {
-    if (over() > 0) {
-      c = Math.min(over(), Math.round(H * .11));
-      t.style.top = `calc(var(--top) + var(--room)*var(--v) - ${c}px)`
+  const same = () => was === [B.x, B.y, B.w, B.h, body.className].join();
+  body.classList.remove('bare', 'half', 'under', 'cut');
+  if (small && !side) B.y = top0;
+  b.style.fontSize = '';
+  if (side) {
+    b.style.minHeight = t.style.top = '';
+    if (plan !== here) {
+      /* one step too long: the whole page gets the smaller heading, so that it stays in its place */
+      plan = here;
+      const kept = b.innerHTML, at = step;
+      long = PAGES[page].steps.some((x, i) => {
+        step = i;
+        b.innerHTML = x[2];
+        button();
+        b.style.fontSize = '';
+        smaller(SMALLEST);
+        return over() > 0
+      });
+      step = at;
+      b.innerHTML = kept;
+      b.style.fontSize = ''
     }
-    B.h = H * room - 4 - c
+    body.classList.toggle('bare', long);
+    button();
+    if (W >= 560) {
+      body.classList.add('half');
+      smaller(COMFORT);
+      if (over() > 0) {
+        body.classList.remove('half');
+        b.style.fontSize = ''
+      } else {
+        const y = b.getBoundingClientRect().top + 8, x = W * .53;
+        /* not where it is on the screen: a new page may still be sliding in */
+        const w = t.offsetLeft + t.offsetWidth - x, end = t.getBoundingClientRect().bottom - 6;
+        B = { x, y, w, h: end - y - caption(x, w, end) }
+      }
+    }
+    smaller(SMALLEST);
+    if (over() > 0) {
+      body.classList.add('cut');
+      b.style.fontSize = '';
+      smaller(SMALLEST)
+    }
+    t.classList.toggle('more', over() > 1);
+    return !same()
   }
-  smaller();
-  /* a very small phone: this text takes the place of the drawing */
-  if (small && over() > 0) {
-    document.body.classList.add('bare');
-    t.style.top = t.style.fontSize = '';
-    smaller()
+  if (plan !== here) {
+    plan = here;
+    b.style.minHeight = t.style.top = '';
+    let low = small ? H * .15 + 12 : 0;
+    const top = b.getBoundingClientRect().top - t.firstElementChild.getBoundingClientRect().top + 12,
+      area = small ? t.clientHeight + parseFloat(getComputedStyle(t).top) - B.y : t.clientHeight,
+      size = parseFloat(getComputedStyle(b).fontSize), kept = b.innerHTML, at = step;
+    if (small) {
+      /* a long step, on a middling phone: a lower drawing for the whole page, rather than none for that step */
+      const need = Math.max(...PAGES[page].steps.map((x, i) => {
+        step = i;
+        b.innerHTML = x[2];
+        button();
+        b.style.fontSize = SMALLEST + 'px';
+        return b.offsetHeight
+      }));
+      long = area - top - need - 8 < LOWEST;
+      if (!long) low = Math.min(low, area - top - need - 8)
+    }
+    tall = 0;
+    PAGES[page].steps.forEach((x, i) => {
+      step = i;
+      b.innerHTML = x[2];
+      button();
+      b.style.fontSize = '';
+      let h = Math.ceil(b.getBoundingClientRect().height);
+      if (top + h > area - low && size > COMFORT) {
+        b.style.fontSize = COMFORT + 'px';
+        h = Math.max(area - low - top, b.offsetHeight)
+      }
+      /* a step that cannot fit next to a drawing does not count */
+      if (top + h <= area - low + 60 || !small) tall = Math.max(tall, h)
+    });
+    step = at;
+    b.innerHTML = kept;
+    b.style.fontSize = '';
+    room = small ? Math.round(Math.max(low, Math.min(H * most, area - top - tall))) : 0;
+    tall = Math.min(tall, area - top)
   }
+  button();
+  if (small && long) {
+    /* no room for a drawing beside the longest step: the text of this page starts at the top, and the drawing
+       goes under it where there is room left */
+    body.classList.add('bare');
+    t.style.top = '';
+    smaller(SMALLEST);
+    const y = b.getBoundingClientRect().bottom + 6, end = t.getBoundingClientRect().bottom - 8;
+    if (end - y >= 100) {
+      body.classList.add('under');
+      B.y = y;
+      B.h = Math.min(H * most, end - y - caption(B.x, B.w, end))
+    }
+  } else if (small) {
+    t.style.top = B.y + room + 'px';
+    B.h = room - 5 - caption(B.x, B.w, B.y + room - 5)
+  } else b.style.minHeight = tall + 'px';
+  smaller(SMALLEST);
   t.classList.toggle('more', over() > 1);
-  const was = cut;
-  cut = c;
-  return was !== c
+  return !same()
 }
 
 function app() {
@@ -151,6 +323,17 @@ function app() {
       p.dataset.src = f[0];
       p.innerHTML = `<iframe title="${f[3]}" src="${f[0]}" style="width:${f[1]}px;height:${f[2]}px"></iframe>`
     }
+    /* the arrow keys go on to the next step from inside the small pages too */
+    p.firstChild.onload = () => {
+      try {
+        p.firstChild.contentWindow.addEventListener('keydown', e => {
+          const a = e.key === 'ArrowRight' ? nextOf() : e.key === 'ArrowLeft' ? prevOf() : null;
+          if (!a || T0 === 'phone' || e.defaultPrevented) return;
+          window.focus();
+          go(a)
+        })
+      } catch (e) {}
+    };
     const b = phoneBox();
     Object.assign(p.style, {
       width: b.w + 'px',
@@ -161,6 +344,13 @@ function app() {
     p.firstChild.style.transform = `scale(${b.k})`
   }
   p.classList.toggle('show', on);
+  /* what runs in the drawing stops when its page is left */
+  if (!on && p.firstChild)
+    setTimeout(() => {
+      if (p.classList.contains('show')) return;
+      p.innerHTML = '';
+      delete p.dataset.src
+    }, 800);
   document.querySelectorAll('[data-open]').forEach(b =>
     b.onclick = () => openBig(b.dataset.open, b.textContent, +b.dataset.wide))
 }
@@ -176,8 +366,17 @@ const nextOf = () =>
 const url = (p, s) => '#' + PAGES[p].id + (s ? '-' + (s + 1) : '');
 
 const go = a => {
-  if (a) location.hash = url(...a)
+  if (!a) return;
+  if (document.body.classList.contains('list')) location.replace(url(...a));
+  else location.hash = url(...a)
 };
+
+function shut() {
+  if (!document.body.classList.contains('list')) return;
+  document.body.classList.remove('list');
+  if (opened()) history.back();
+  $('#all').focus()
+}
 
 function bar() {
   const G = [...new Set(PAGES.map(p => p.g))];
@@ -185,12 +384,22 @@ function bar() {
     const L = PAGES.map((p, i) => [p, i]).filter(x => x[0].g === q);
     return `<div class="grp" style="--n:${L.length}"><span>${q||'&nbsp;'}</span><div>${L.map(([p,i])=>`<a href="${url(i,0)}" data-i="${i}">${p.nav}<small>${p.date}</small></a>`).join('')}</div></div>`
   }).join('') +
-    `<button type="button" id="all"></button><div class="go"><button type="button" id="back" aria-label="Back">‹</button><button type="button" id="next"></button></div>`;
+    `<button type="button" id="shut">Close it</button><button type="button" id="all"></button><div class="go"><button type="button" id="back" aria-label="Back">‹</button><button type="button" id="next"></button></div>`;
   $('#next').onclick = () => go(nextOf() || [0, 0]);
   $('#back').onclick = () => go(prevOf());
-  $('#all').onclick = () => document.body.classList.add('list');
+  $('#all').onclick = () => {
+    document.body.classList.add('list');
+    history.pushState({ open: 1 }, '');
+    $('.grp a.on').focus()
+  };
+  $('#shut').onclick = shut;
   $('#bar').addEventListener('click', e => {
-    if (e.target.closest('a')) document.body.classList.remove('list')
+    const a = e.target.closest('a');
+    if (!a || !document.body.classList.contains('list')) return;
+    e.preventDefault();
+    if (a.classList.contains('on')) return shut();
+    document.body.classList.remove('list');
+    location.replace(a.getAttribute('href'))
   })
 }
 
@@ -206,7 +415,8 @@ function show() {
   seen.add(p);
   const P = PAGES[p], c = P.steps[st], n = nextOf();
   document.body.classList.toggle('light', !!P.light);
-  const tx = $('#text'), h = P.h1 ? 'h1' : 'h2';
+  const tx = $('#text'), h = P.h1 ? 'h1' : 'h2', had = tx.contains(document.activeElement);
+  if (moved && $('#big iframe')) $('#big iframe').remove();
   if (moved)
     tx.innerHTML =
       (P.role
@@ -214,7 +424,7 @@ function show() {
         : '') +
       `<${h}>${P.title}</${h}>` +
       (P.steps.length > 1
-        ? `<div class="tabs" role="tablist">${P.steps.map((x,i)=>`<button type="button" role="tab" data-s="${i}">${x[0]}</button>`).join('')}</div>`
+        ? `<div class="tabs" role="tablist">${P.steps.map((x,i)=>`<button type="button" role="tab" data-s="${i}" data-t="${x[0]}">${x[0]}</button>`).join('')}</div>`
         : '') +
       '<div class="body" role="tabpanel"></div>';
   tx.querySelectorAll('[data-s]').forEach((b, i) => {
@@ -227,6 +437,12 @@ function show() {
   a.classList.remove('swap');
   void a.offsetWidth;
   a.classList.add('swap');
+  /* the keyboard keeps its place: the open tab, or the title where there are none */
+  if (had) {
+    const f = tx.querySelector('[aria-selected=true]') || tx.querySelector(h);
+    if (f.tagName !== 'BUTTON') f.tabIndex = -1;
+    f.focus({ preventScroll: true })
+  }
   tx.scrollTop = 0;
   const re = fit();
   document.querySelectorAll('.grp a').forEach(x => {
@@ -259,9 +475,17 @@ function show() {
 }
 
 /* ---------- drawing ---------- */
+let calm = 0;
+const wake = () => { calm = 0 };
+
 function frame(now) {
   requestAnimationFrame(frame);
   if (!T || now - last < 12 || $('#big').open) return;
+  /* nothing moves, or the drawing is hidden: rest */
+  if (calm > 5 || !cv.offsetWidth) {
+    last = now;
+    return
+  }
   const ms = Math.min(900, Math.max(1, now - last)), dt = ms / 16.7;
   last = now;
   const lite = document.body.classList.contains('light'),
@@ -310,6 +534,7 @@ function frame(now) {
     rad = small ? 54 : 92,
     t = now / 1000,
     kf = Math.pow(.9, dt);
+  let most = 0;
   for (let i = 0; i < N; i++) {
     const k = still ? 1 : 1 - Math.pow(1 - speed[i], dt),
       ty = T.dyn ? T.dyn(i, still ? 0 : t) : T.y[i];
@@ -320,6 +545,10 @@ function frame(now) {
     ch[i] += (T.h[i] - ch[i]) * k;
     ca[i] += (T.a[i] - ca[i]) * k;
     kick[i] *= kf;
+    most = Math.max(
+      most, Math.abs(T.x[i] - cx[i]), Math.abs(ty - cy[i]), Math.abs(T.z[i] - cz[i]), Math.abs(kick[i]),
+      Math.abs(T.w[i] - cw[i]), Math.abs(T.a[i] - ca[i]) * 20
+    );
     const X = cx[i] * cy1 + cz[i] * sy1,
       Z = cz[i] * cy1 - cx[i] * sy1,
       Y = cy[i] * cp - Z * sp,
@@ -358,6 +587,8 @@ function frame(now) {
     const w = cw[i] * ss[i] * fx, h = ch[i] * ss[i] * fy;
     g.fillRect(sx[i] - w / 2, sy[i] - h / 2, w, h)
   }
+  calm = most < .05 && !drag && (still || !T.spin && !T.dyn) && Math.abs(vy) + Math.abs(vp) < 1e-5 &&
+    Math.abs(gi[0] - ink[0]) < .5 && (!(T.flat || T.sway) || Math.abs(yaw) + Math.abs(pit) < .001) ? calm + 1 : 0;
   g.globalAlpha = 1;
   T.proj = (x, y, z) => {
     const X = x * cy1 + z * sy1,
@@ -369,7 +600,7 @@ function frame(now) {
   };
   if (T.labels.length) {
     g.fillStyle = lite ? '#33383c' : '#c5c9cd';
-    g.font = `600 ${small?13:16}px Archivo,Arial`;
+    g.font = `600 ${small && (W < 600 || flat()) ? 13 : 16}px Archivo,Arial`;
     g.textAlign = T.left ? 'left' : 'center';
     for (const l of T.labels) {
       const p = T.proj(l[1], l[2], l[3]);
@@ -395,6 +626,15 @@ const near = (x, y, max) => {
   return b
 };
 
+/* the drawing, with the keyboard: Enter or the space bar presses it */
+let turnOf = 0;
+cv.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ' || !ACT[T0]) return;
+  e.preventDefault();
+  ACT[T0](T.cl ? T.cl[turnOf++ % T.cl.length] : null);
+  draw3(T0 === 'cube' ? .9 : .3)
+});
+
 cv.addEventListener('pointerdown', e => {
   if (e.clientX > B.x + B.w + 30 && !small) return;
   drag = { x: e.clientX, y: e.clientY, m: 0 };
@@ -402,6 +642,7 @@ cv.addEventListener('pointerdown', e => {
   cv.style.cursor = 'grabbing'
 });
 addEventListener('pointermove', e => {
+  wake();
   px = (e.clientX / W - .5) * 2;
   py = (e.clientY / H - .5) * 2;
   if (e.pointerType !== 'touch') {
@@ -425,11 +666,17 @@ addEventListener('pointermove', e => {
   } else if (e.target === cv) cv.style.cursor = ACT[T0] ? 'pointer' : 'grab'
 });
 addEventListener('pointerup', e => {
+  wake();
   if (!drag) return;
   const click = drag.m < 7;
   drag = null;
   cv.style.cursor = '';
-  if (click && ACT[T0]) {
+  if (click && T0 === 'months') {
+    const c = near(e.clientX, e.clientY, 60);
+    hint(c ? c[3] : '')
+  }
+  if (click && small && RUN[T0]) openBig(RUN[T0][0], RUN[T0][3]);
+  else if (click && ACT[T0]) {
     ACT[T0](near(e.clientX, e.clientY, 70));
     draw3(T0 === 'cube' ? .9 : .3)
   } else if (click && !T.still && !still) {
@@ -437,8 +684,12 @@ addEventListener('pointerup', e => {
   }
 });
 addEventListener('pointercancel', () => drag = null);
-document.addEventListener('pointerleave', () => { mx = my = -1e4 });
+document.addEventListener('pointerleave', () => {
+  mx = my = -1e4;
+  wake()
+});
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#big').open && $('#big').byHand) return $('#big').close();
   if ($('#big').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'ArrowRight' || e.key === 'PageDown') {
     e.preventDefault();
@@ -448,7 +699,7 @@ addEventListener('keydown', e => {
     e.preventDefault();
     go(prevOf())
   }
-  if (e.key === 'Escape') document.body.classList.remove('list')
+  if (e.key === 'Escape') shut()
 });
 /* a swipe on the text of a phone goes on or back */
 {
@@ -456,7 +707,9 @@ addEventListener('keydown', e => {
   const t = $('#text');
   t.addEventListener(
     'touchstart',
-    e => q = [e.touches[0].clientX, e.touches[0].clientY],
+    e => q = e.touches.length > 1 || window.visualViewport && visualViewport.scale > 1.05
+      ? null
+      : [e.touches[0].clientX, e.touches[0].clientY],
     { passive: true }
   );
   t.addEventListener(
@@ -476,18 +729,23 @@ $('#big button').onclick = () => $('#big').close();
 function size() {
   W = innerWidth;
   H = innerHeight;
-  small = W <= 900;
+  small = W <= 900 || flat();
   dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr;
   cv.height = H * dpr;
   const cs = getComputedStyle(document.documentElement),
     pad = Math.max(18, Math.min(68, W * .036)),
-    top = parseFloat(cs.getPropertyValue('--top')),
-    b = parseFloat(cs.getPropertyValue('--bar'));
-  room = parseFloat(cs.getPropertyValue('--room')) / 100;
+    top = parseFloat(cs.getPropertyValue('--top')) + (parseFloat(cs.getPropertyValue('--st')) || 0),
+    b = parseFloat(cs.getPropertyValue('--bar')) + (parseFloat(cs.getPropertyValue('--sb')) || 0);
+  most = parseFloat(cs.getPropertyValue('--room')) / 100;
+  if (!small) {
+    $('#hint').removeAttribute('style');
+    shut()
+  }
   B = small
-    ? { x: 18, y: top, w: W - 36, h: H * room - 4 }
-    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - 46 };
+    ? { x: 18, y: top, w: W - 36, h: H * .25 }
+    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - (W < 1200 ? 62 : 46) };
+  top0 = top;
   if (T) {
     fit();
     draw3(0);
@@ -496,6 +754,9 @@ function size() {
   fitBig()
 }
 
+/* on a touch screen the frame round what has the focus shows only after a key has been pressed */
+addEventListener('keydown', () => document.body.classList.add('keys'), true);
+addEventListener('pointerdown', () => document.body.classList.remove('keys'), true);
 addEventListener('resize', size);
 addEventListener('hashchange', show);
 Object.assign(MAKE, {
@@ -536,5 +797,6 @@ Promise.race([letters, new Promise(r => setTimeout(r, 1500))]).then(() => {
   requestAnimationFrame(frame)
 });
 document.fonts.addEventListener('loadingdone', () => {
+  fonts++;
   if (T) size()
 });
