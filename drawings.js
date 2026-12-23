@@ -215,11 +215,13 @@ const MAKE = {
   },
 
   check() {
-    const T = mk({ flat: true, rx: .12, ry: -.3 }), s = S() * .86 / 60;
+    const T = mk({ flat: true, rx: .12, ry: -.3 }), q = B.h < 200 ? 36 : 60,
+      c = 3600 / q,
+      s = Math.min(B.w * .86 / c, B.h * (q < 60 ? .78 : .86) / q);
     for (let i = 0; i < 3600; i++) {
       const o = ODD.has(i) && !ST.check;
       put(
-        T, ((i / 60 | 0) - 29.5) * s, ((i % 60) - 29.5) * s, o ? -(small ? S() * .16 : 150) * (1 + .6 * R[i]) : 0,
+        T, ((i / q | 0) - (c - 1) / 2) * s, ((i % q) - (q - 1) / 2) * s, o ? -(small ? S() * .16 : 150) * (1 + .6 * R[i]) : 0,
         o ? s * 1.9 : s * .84, o ? 1 : 0
       )
     }
@@ -227,22 +229,27 @@ const MAKE = {
   },
 
   ring() {
-    const T = mk({ rx: .55, spin: .2 }), r = S() * .38, s = S() * .0125;
+    const T = mk({ rx: .55, spin: .2 }), r = Math.min(B.w * .37, B.h * .56), s = r * .033;
     for (let q = 0; q < 12; q++) {
       const a = q / 12 * 6.283;
       block(T, r * Math.cos(a), 0, r * Math.sin(a), 6, 8, 6, s, q === 0 ? 1 : 0)
     }
-    block(T, 0, S() * .02, 0, 13, 1, 13, S() * .03);
+    block(T, 0, r * .05, 0, 13, 1, 13, r * .079);
     return end(T)
   },
 
   lanes() {
     const T = mk({ flat: true, rx: .1, ry: .38 }),
-      s = B.w * .9 / 100,
-      gy = B.h * .78 / 12;
-    for (let l = 0; l < 12; l++)
-      for (let j = 0; j < 300; j++)
-        put(T, ((j / 3 | 0) - 49.5) * s, (l - 5.5) * gy + (j % 3 - 1) * s, (l - 5.5) * 9, s * .84);
+      n = B.h < 200 ? 6 : 12,
+      c = 1200 / n,
+      s = B.w * .9 / c,
+      gy = B.h * .78 / n;
+    for (let l = 0; l < n; l++)
+      for (let j = 0; j < c * 3; j++)
+        put(
+          T, ((j / 3 | 0) - (c - 1) / 2) * s, (l - (n - 1) / 2) * gy + (j % 3 - 1) * s,
+          (l - (n - 1) / 2) * 9, s * .84
+        );
     return end(T)
   },
 
@@ -280,7 +287,7 @@ const MAKE = {
       const n = Math.floor(N * v / sum / 16);
       for (let j = 0; j < n * 16; j++)
         put(
-          T, (q - 5.5) * bw + (j % 4 - 1.5) * s, B.h * .39 - ((j / 16 | 0) + .5) * s,
+          T, (q - 5.5) * bw + (j % 4 - 1.5) * s, B.h * (small ? .33 : .3) - ((j / 16 | 0) + .5) * s,
           ((j % 16 / 4 | 0) - 1.5) * s, s * .6
         )
     });
@@ -301,10 +308,11 @@ const MAKE = {
   three() {
     const T = mk({ rx: .1, ry: 0, spin: 0 }),
       r = S() * .19,
+      low = small ? .04 : .12,
       P = [
-        [-B.w * .27, B.h * .12, 1500, r, 0, 'Claude builds'],
-        [B.w * .27, B.h * .12, 1200, r * .86, 0, 'another AI checks'],
-        [0, -B.h * .2, 900, r * .74, 1, 'I decide']
+        [-B.w * .27, B.h * low, 1500, r, 0, 'Claude builds'],
+        [B.w * .27, B.h * low, 1200, r * .86, 0, 'another AI checks'],
+        [0, -B.h * (small ? .25 : .2), 900, r * .74, 1, 'I decide']
       ];
     for (const p of P) {
       for (let i = 0; i < p[2]; i++) {
@@ -314,7 +322,7 @@ const MAKE = {
           p[4]
         )
       }
-      T.labels.push([p[5], p[0], p[1] + p[3] + 24, 0])
+      T.labels.push([p[5], p[0], p[1] + p[3] + (small ? 15 : 24), 0])
     }
     T.sway = .5;
     return end(T)
@@ -323,11 +331,11 @@ const MAKE = {
   wall() {
     const T = mk({ rx: .1, ry: -.6 }), s = B.h * .78 / 44;
     for (let i = 0; i < 34; i++)
-      for (let j = 0; j < 44; j++) put(T, 0, (j - 21.5) * s, (i - 16.5) * s, s * .84);
+      for (let j = 0; j < 44; j++) put(T, S() * .15, (j - 21.5) * s, (i - 16.5) * s, s * .84);
     for (let i = 0; i < 1500; i++)
-      put(T, -S() * (.14 + .5 * R[i]), gauss(i) * B.h * .17, gauss(i + 900) * B.h * .17, s * .62);
+      put(T, S() * (.02 - .44 * R[i]), gauss(i) * B.h * .13, gauss(i + 900) * B.h * .13, s * .62);
     for (let i = 0; i < 90; i++)
-      put(T, -s * 1.4, gauss(i + 50) * B.h * .12, gauss(i + 300) * B.h * .12, s * 1.15, 1);
+      put(T, S() * .15 - s * 1.4, gauss(i + 50) * B.h * .12, gauss(i + 300) * B.h * .12, s * 1.15, 1);
     return end(T)
   },
 
@@ -368,13 +376,14 @@ const MAKE = {
         for (let j = 0, c = Math.round(p.w / 5 * (.86 - .09 * q)); j < c; j++)
           for (let e = 0; e < 2; e++)
             put(T, -p.w * .43 + j * 5, -p.h * .38 + q * p.h * .108 + e * 5, 0, 4, q === 0 ? 1 : 0);
+    /* on a phone the frame is small: clean, without the loose squares */
+    if (small) return end(T);
     while (T.n < N) {
       i = T.n;
       const a = R[i] * 6.283,
         far =
-          (small ? 17 : 28) +
-          Math.pow(R[i + N], 2.4) *
-            Math.min(small ? 12 : 1e4, S() * .34, Math.max(20, (B.w - p.w) / 2 - 14)),
+          28 +
+          Math.pow(R[i + N], 2.4) * Math.min(S() * .34, Math.max(20, (B.w - p.w) / 2 - 14)),
         ux = Math.cos(a),
         uy = Math.sin(a),
         e = Math.min(
@@ -382,7 +391,7 @@ const MAKE = {
           (p.h / 2) / Math.max(.001, Math.abs(uy))
         );
       put(
-        T, ux * (e + far), uy * (e + far * .5), 0, s * .8 * (1 - .6 * R[i + N]), 0,
+        T, ux * (e + far), uy * (e + 14 + (far - 28) * .14), 0, s * .8 * (1 - .6 * R[i + N]), 0,
         1 - .75 * R[i + N]
       )
     }
@@ -400,7 +409,7 @@ const MAKE = {
   },
 
   nine() {
-    const T = mk({ rx: .42, ry: .5, spin: .12 }), d = S() * .25, s = d * .78 / 12;
+    const T = mk({ rx: .42, ry: .5, spin: .12 }), d = Math.min(B.w * .25, B.h * .36), s = d * .78 / 12;
     for (let i = 0; i < 3; i++)
       for (let k = 0; k < 3; k++) block(T, (i - 1) * d, 0, (k - 1) * d, 10, 4, 10, s);
     return end(T)
@@ -448,7 +457,7 @@ const MAKE = {
 
   paid(all) {
     const T = mk({ flat: true, still: true }),
-      lw = small ? 84 : 112,
+      lw = all === 0 ? 0 : small ? (W >= 600 ? 140 : 92) : 112,
       rh = B.h * .86 / 5,
       bh = rh * .64,
       bw = B.w * .96 - lw,
@@ -475,7 +484,7 @@ const MAKE = {
   count() {
     const T = mk({ flat: true, rx: .12, ry: .2 }),
       /* as wide as the room, unless the two rows would then run into each other */
-      wide = Math.min(B.w * .88, B.h * 1.08),
+      wide = Math.min(B.w * .88, B.h * (small ? .92 : 1.08)),
       up = -B.h * (small ? .22 : .2),
       low = B.h * (small ? .28 : .2),
       u = wide / 3,
@@ -487,7 +496,8 @@ const MAKE = {
     const n = 1728, c = 72, s2 = wide * .977 / 72;
     for (let i = 0; i < n; i++)
       put(T, ((i % c) - 35.5) * s2, low + ((i / c | 0) - 11.5) * s2, 0, s2 * .84, 1);
-    T.labels = [
+    /* in a low room the names would run into the squares; the line under the drawing says it */
+    if (B.h > 170) T.labels = [
       ['three payments', -wide * .489, up - 12.5 * s - 14, 0],
       ['one payment, the same share', -wide * .489, low - 12 * s2 - 14, 0]
     ];
@@ -526,7 +536,7 @@ const MAKE = {
     const m = T.n;
     for (const z of [-S() * .22, S() * .16]) {
       const n0 = T.n;
-      building(T, S() * .2, y0, z, 9, on ? 25 : 1, 11, s, .9);
+      building(T, S() * .2, y0, z, 9, on ? 25 : 1, 11, s, on ? .9 : .45);
       while (T.n < n0 + 720)
         put(
           T, S() * .2 + (R[T.n] - .5) * 9 * s, y0 + 4, z + (R[T.n + N] - .5) * 11 * s, s * .5, 0,
@@ -564,13 +574,16 @@ const MAKE = {
       ];
     P.forEach((p, q) => {
       for (let i = 0; i < 724; i++) {
-        const j = q * 724 + i;
+        const j = q * 724 + i,
+          a = R[j] * 6.283,
+          c = 2 * R[j + N] - 1,
+          e = S() * .135 * Math.pow(R[j + 2 * N], .6),
+          f = e * Math.sqrt(1 - c * c);
         put(
-          T, p[0] * B.w + gauss(j) * S() * .062, p[1] * B.h + gauss(j + 1300) * S() * .062,
-          gauss(j + 2600) * S() * .07, S() * .013
+          T, p[0] * B.w + f * Math.cos(a), p[1] * B.h + e * c, f * Math.sin(a), S() * .013
         )
       }
-      T.labels.push([p[2], p[0] * B.w, p[1] * B.h + S() * .215, 0])
+      T.labels.push([p[2], p[0] * B.w, p[1] * B.h + S() * (small ? .22 : .19), 0])
     });
     T.sway = .4;
     return end(T)
@@ -580,19 +593,21 @@ const MAKE = {
     const T = mk({ rx: .5, ry: -.5 }),
       px = Math.min(B.w * .72 / 12, B.h * .078),
       pz = px * 1.6,
-      s = px * .74 / 3;
+      s = px * .74 / 3,
+      low = S() * (small ? .16 : .08);
     T.cl = [];
     MONTHS.forEach((c, m) => {
       const x = (m % 12 - 5.5) * px, z = (2 - (m / 12 | 0)) * pz * -1;
-      T.cl.push([x, S() * .14 - c / 18 * s, z, `<b>${MN[m%12]} ${2022+(m/12|0)}</b>: ${c} lines`]);
+      T.cl.push([x, low - S() * .02 - c / 18 * s, z, `<b>${MN[m%12]} ${2022+(m/12|0)}</b>: ${c} lines`]);
       for (let j = 0; j < c; j++)
         put(
-          T, x + (j % 3 - 1) * s, S() * .16 - ((j / 9 | 0) + .5) * s, z + ((j % 9 / 3 | 0) - 1) * s,
+          T, x + (j % 3 - 1) * s, low - ((j / 9 | 0) + .5) * s, z + ((j % 9 / 3 | 0) - 1) * s,
           s * .62
         )
     });
-    for (let y = 0; y < 5; y++)
-      T.labels.push([String(2022 + y), -7.1 * px, S() * .16, (y - 2) * pz]);
+    /* where the rows are close together, only the first and the last year */
+    for (let y = 0; y < 5 && B.h > 100; y += W >= 600 ? 1 : 4)
+      T.labels.push([String(2022 + y), -7.1 * px, low, (y - 2) * pz]);
     T.sway = .25;
     return end(T)
   },
@@ -626,7 +641,7 @@ const MAKE = {
       for (let i = 0; i < 600; i++)
         put(T, x0 + (i / 10 | 0) * s + s / 2, y + (i % 10 - 4.5) * s, 0, s * .84, q === 0 ? 1 : 0);
       const d = q < 3 ? 1 : -1, g = t.length * (small ? 3.7 : 4.7) + 10;
-      T.labels.push([t, d > 0 ? x0 + 60 * s + g : x0 - g, y, 0])
+      if (B.h > 120) T.labels.push([t, d > 0 ? x0 + 60 * s + g : x0 - g, y, 0])
     });
     return end(T)
   },
@@ -659,7 +674,7 @@ const MAKE = {
   },
 
   wave() {
-    const T = mk({ rx: .78, ry: .5, spin: .1 }), s = S() * .86 / 60;
+    const T = mk({ rx: .78, ry: .5, spin: .1 }), s = S() * .78 / 60;
     for (let i = 0; i < 3600; i++)
       put(T, ((i / 60 | 0) - 29.5) * s, 0, ((i % 60) - 29.5) * s, s * .7);
     end(T);
@@ -680,6 +695,7 @@ const MAKE = {
       const y = r * q * Math.cos(a), z = r * q * Math.sin(a), x = r * 1.62 * u;
       const seam =
         Math.abs(z) < r * .035 ||
+        Math.abs(y) < r * .035 ||
         (
           y < 0 && Math.abs(x) < r * .42 && Math.abs(z) < r * .13 && Math.abs((x / r * 9) % 1) < .42
         );
