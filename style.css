@@ -172,6 +172,12 @@ h1, h2 {
   border-color: var(--hot)
 }
 
+/* a narrow window: the names of the tabs stay on one line */
+@media (min-width: 901px) and (max-width: 1200px) {
+  .tabs { gap: 14px }
+  .tabs button { font-size: .86em; white-space: nowrap }
+}
+
 .body { display: flow-root; padding-top: calc(2*var(--v)) }
 .body p { margin: 0 0 .95em; text-wrap: pretty; overflow-wrap: break-word }
 /* one sentence, one line; the wider space is a new topic */
@@ -543,7 +549,9 @@ dialog button {
 }
 
 /* a very small phone, on the pages with a long text: no drawing */
-body.bare #c, body.bare #who, body.bare #hint { display: none !important }
+body.bare:not(.half):not(.under) #c, body.bare:not(.half):not(.under) #who, body.bare:not(.half):not(.under) #hint { display: none !important }
+body.under #text { pointer-events: none }
+body.under .tabs, body.under .body > * { pointer-events: auto }
 body.bare #text { top: calc(var(--st) + var(--top)) }
 body.bare .meta { margin-bottom: 6px; padding-bottom: 4px }
 body.bare .tabs { margin-top: 4px }
@@ -581,14 +589,28 @@ body.bare .body p { margin-bottom: 6px }
   body.half .tabs, body.half .body > * { pointer-events: auto }
   .body p, .body p > span, .body q { -webkit-column-break-inside: avoid; break-inside: avoid }
 
-  /* still too long: sentences may run on in the next column, and the heading gets smaller */
-  body.bare .body p, body.bare .body p > span, body.bare .body q { -webkit-column-break-inside: auto; break-inside: auto }
+  /* still too long: the heading gets smaller, and only then may a sentence run on in the next column */
+  body.cut .body p, body.cut .body p > span, body.cut .body q { -webkit-column-break-inside: auto; break-inside: auto }
   body.bare h1, body.bare h2 { font-size: 18px }
   body.bare .tabs button { padding-top: 3px; padding-bottom: 4px }
   body.bare .meta { margin-bottom: 3px; padding-bottom: 2px }
-  body.bare .body p { margin-bottom: 3px }
+  body.bare:not(.half) .body p { margin-bottom: 3px }
   body.bare .body { padding-top: 3px }
   #all, #next { padding-top: 4px; padding-bottom: 4px }
+
+  /* the list of pages: its groups side by side, the longest in two columns */
+  body.list #bar { flex-wrap: nowrap; justify-content: space-between; gap: 14px; padding-top: calc(38px + var(--st)) }
+  body.list .grp { flex: 0 1 auto; padding: 0 }
+  body.list .grp > div { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 10px }
+  body.list .grp a { flex-direction: column; justify-content: flex-start; line-height: 1.2; padding: 6px 8px; white-space: nowrap }
+  body.list .grp a small { margin: 2px 0 0 }
+  body.list #shut { position: absolute; top: calc(6px + var(--st)); right: calc(var(--pad) + var(--sr)); padding: 6px 8px }
+}
+
+/* and with room beside the heading: job title and dates go on its line */
+@media (min-width: 800px) and (max-width: 1000px) and (max-height: 480px) {
+  body.bare .meta { position: absolute; top: 4px; right: 0; gap: 18px; margin: 0; padding: 0; border: 0 }
+  body.bare .meta + h1, body.bare .meta + h2 { font-size: 20px }
 }
 
 /* a computer screen with little height */

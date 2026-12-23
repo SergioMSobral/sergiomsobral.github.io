@@ -28,7 +28,13 @@ const cur = () => PAGES[page].steps[step];
 if (!$('#big').showModal)
   Object.assign($('#big'), {
     showModal() { this.open = true; this.setAttribute('open', '') },
-    close() { this.open = false; this.removeAttribute('open') }
+    close() {
+      if (!this.open) return;
+      this.open = false;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'))
+    },
+    byHand: true
   });
 
 function draw3(burst) {
@@ -145,8 +151,13 @@ function openBig(src, name, wide = 0) {
 
 /* what is open has its own place in the history: the back button closes it, and the page stays */
 const opened = () => !!(history.state && history.state.open);
+if (opened()) history.replaceState(null, '');
 addEventListener('popstate', () => {
-  if (opened()) return;
+  /* forward again to something that has been closed: stay on the page */
+  if (opened()) {
+    if (!$('#big').open && !document.body.classList.contains('list')) history.back();
+    return
+  }
   if ($('#big').open) $('#big').close();
   shut()
 });
@@ -166,8 +177,8 @@ $('#big').addEventListener('close', () => {
    Phone: the drawing gets the height that the longest step leaves free. Then a text that is still too long gets
    slightly smaller, and on a very small phone it takes the place of the drawing.
    Phone on its side: a short text takes the left half and the drawing the right half; a long one takes both. */
-let room = 0, plan = '', tall = 0;
-const COMFORT = 13.25, SMALLEST = 12.5;
+let room = 0, plan = '', tall = 0, long = false, top0 = 0;
+const COMFORT = 13.25, SMALLEST = 12.5, LOWEST = 78;
 
 function button() {
   const m = $('.mob'), f = RUN[cur()[1]];
@@ -196,11 +207,29 @@ function fit() {
       }
     };
   const same = () => was === [B.x, B.y, B.w, B.h, body.className].join();
-  body.classList.remove('bare', 'half');
+  body.classList.remove('bare', 'half', 'under', 'cut');
+  if (small && !side) B.y = top0;
   b.style.fontSize = '';
   if (side) {
-    button();
     b.style.minHeight = t.style.top = '';
+    if (plan !== here) {
+      /* one step too long: the whole page gets the smaller heading, so that it stays in its place */
+      plan = here;
+      const kept = b.innerHTML, at = step;
+      long = PAGES[page].steps.some((x, i) => {
+        step = i;
+        b.innerHTML = x[2];
+        button();
+        b.style.fontSize = '';
+        smaller(SMALLEST);
+        return over() > 0
+      });
+      step = at;
+      b.innerHTML = kept;
+      b.style.fontSize = ''
+    }
+    body.classList.toggle('bare', long);
+    button();
     if (W >= 560) {
       body.classList.add('half');
       smaller(COMFORT);
@@ -215,7 +244,7 @@ function fit() {
     }
     smaller(SMALLEST);
     if (over() > 0) {
-      body.classList.add('bare');
+      body.classList.add('cut');
       b.style.fontSize = '';
       smaller(SMALLEST)
     }
@@ -225,10 +254,22 @@ function fit() {
   if (plan !== here) {
     plan = here;
     b.style.minHeight = t.style.top = '';
-    const low = small ? H * .15 + 12 : 0,
-      top = b.getBoundingClientRect().top - t.firstElementChild.getBoundingClientRect().top + 12,
+    let low = small ? H * .15 + 12 : 0;
+    const top = b.getBoundingClientRect().top - t.firstElementChild.getBoundingClientRect().top + 12,
       area = small ? t.clientHeight + parseFloat(getComputedStyle(t).top) - B.y : t.clientHeight,
       size = parseFloat(getComputedStyle(b).fontSize), kept = b.innerHTML, at = step;
+    if (small) {
+      /* a long step, on a middling phone: a lower drawing for the whole page, rather than none for that step */
+      const need = Math.max(...PAGES[page].steps.map((x, i) => {
+        step = i;
+        b.innerHTML = x[2];
+        button();
+        b.style.fontSize = SMALLEST + 'px';
+        return b.offsetHeight
+      }));
+      long = area - top - need - 8 < LOWEST;
+      if (!long) low = Math.min(low, area - top - need - 8)
+    }
     tall = 0;
     PAGES[page].steps.forEach((x, i) => {
       step = i;
@@ -250,16 +291,23 @@ function fit() {
     tall = Math.min(tall, area - top)
   }
   button();
-  if (small) {
+  if (small && long) {
+    /* no room for a drawing beside the longest step: the text of this page starts at the top, and the drawing
+       goes under it where there is room left */
+    body.classList.add('bare');
+    t.style.top = '';
+    smaller(SMALLEST);
+    const y = b.getBoundingClientRect().bottom + 6, end = t.getBoundingClientRect().bottom - 8;
+    if (end - y >= 100) {
+      body.classList.add('under');
+      B.y = y;
+      B.h = Math.min(H * most, end - y - caption(B.x, B.w, end))
+    }
+  } else if (small) {
     t.style.top = B.y + room + 'px';
     B.h = room - 5 - caption(B.x, B.w, B.y + room - 5)
   } else b.style.minHeight = tall + 'px';
   smaller(SMALLEST);
-  if (small && over() > 0) {
-    body.classList.add('bare');
-    b.style.fontSize = t.style.top = '';
-    smaller(SMALLEST)
-  }
   t.classList.toggle('more', over() > 1);
   return !same()
 }
@@ -314,7 +362,9 @@ const nextOf = () =>
 const url = (p, s) => '#' + PAGES[p].id + (s ? '-' + (s + 1) : '');
 
 const go = a => {
-  if (a) location.hash = url(...a)
+  if (!a) return;
+  if (document.body.classList.contains('list')) location.replace(url(...a));
+  else location.hash = url(...a)
 };
 
 function shut() {
@@ -635,6 +685,7 @@ document.addEventListener('pointerleave', () => {
   wake()
 });
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#big').open && $('#big').byHand) return $('#big').close();
   if ($('#big').open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === 'ArrowRight' || e.key === 'PageDown') {
     e.preventDefault();
@@ -683,10 +734,14 @@ function size() {
     top = parseFloat(cs.getPropertyValue('--top')) + (parseFloat(cs.getPropertyValue('--st')) || 0),
     b = parseFloat(cs.getPropertyValue('--bar')) + (parseFloat(cs.getPropertyValue('--sb')) || 0);
   most = parseFloat(cs.getPropertyValue('--room')) / 100;
-  if (!small) $('#hint').removeAttribute('style');
+  if (!small) {
+    $('#hint').removeAttribute('style');
+    shut()
+  }
   B = small
     ? { x: 18, y: top, w: W - 36, h: H * .25 }
-    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - 46 };
+    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - (W < 1200 ? 62 : 46) };
+  top0 = top;
   if (T) {
     fit();
     draw3(0);

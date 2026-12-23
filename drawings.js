@@ -282,12 +282,13 @@ const MAKE = {
       h = [5, 6, 5.4, 6.8, 7.4, 6.9, 8.3, 9, 9.9, 9.3, 10.8, 12],
       sum = h.reduce((a, c) => a + c),
       bw = B.w * .9 / 12,
-      s = Math.min(bw * .8 / 4, B.h * .78 / (N * 12 / sum / 16));
+      low = B.h < 110,
+      s = Math.min(bw * .8 / 4, B.h * (low ? .66 : .78) / (N * 12 / sum / 16));
     h.forEach((v, q) => {
       const n = Math.floor(N * v / sum / 16);
       for (let j = 0; j < n * 16; j++)
         put(
-          T, (q - 5.5) * bw + (j % 4 - 1.5) * s, B.h * (small ? .33 : .3) - ((j / 16 | 0) + .5) * s,
+          T, (q - 5.5) * bw + (j % 4 - 1.5) * s, B.h * (low ? .24 : small ? .33 : .3) - ((j / 16 | 0) + .5) * s,
           ((j % 16 / 4 | 0) - 1.5) * s, s * .6
         )
     });
