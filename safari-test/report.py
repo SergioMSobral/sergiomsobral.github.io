@@ -4,7 +4,7 @@ OUT = os.environ['OUT']; rows = []; txt = []
 if os.path.exists(OUT + 'results.txt'):
     for l in open(OUT + 'results.txt', encoding='utf-8'):
         d = json.loads(l); txt.append('## ' + d['test'] + ' | ' + d.get('agent', '')[-60:])
-        for r in d.get('R', []): txt.append('  ' + ' | '.join([r['size'], str(r['screens']) + ' screens', 'errors ' + json.dumps(r['errs']), 'safe ' + str(r.get('safe')), 'hover ' + str(r.get('hover')), str(len(r['out'])) + ' notes ' + json.dumps(r['out'])]))
+        for r in d.get('R', []): txt.append('  ' + ' | '.join([r['size'], str(r['screens']) + ' screens', 'errors ' + json.dumps(r['errs']), 'safe ' + str(r.get('safe')), 'hover ' + str(r.get('hover')), 'demo shown after ms: ' + str(r.get('open')), str(len(r['out'])) + ' notes ' + json.dumps(r['out'])]))
         for k, v in d.get('D', {}).items(): txt.append('  ' + k + ' ' + json.dumps(v))
 t = '\n'.join(txt) or 'no results'; print(t)
 open(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'), 'a').write('```\n' + t + '\n```\n')
