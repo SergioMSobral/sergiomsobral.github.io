@@ -1,0 +1,37 @@
+name: iPhone 17 Pro test
+on:
+  push:
+    branches: [safari-test]
+    paths: [safari-test/go_pro.txt]
+permissions:
+  contents: read
+concurrency:
+  group: pro-${{ github.run_number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone17pro, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro' iphone17pro" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    env:
+      OUT: /tmp/out/
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir -p $OUT; sw_vers; nohup python3 safari-test/server.py > /tmp/server.log 2>&1 &
+          sleep 2
+      - run: ${{ matrix.run }}
+        continue-on-error: true
+      - if: always()
+        run: python3 safari-test/report.py ${{ matrix.name }}.html
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: /tmp/out/${{ matrix.name }}.html
+          archive: false
+          retention-days: 3
