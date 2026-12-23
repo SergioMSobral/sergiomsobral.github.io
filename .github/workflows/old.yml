@@ -1,0 +1,37 @@
+name: Old iPhone test
+on:
+  push:
+    branches: [safari-test]
+    paths: [safari-test/go_old.txt]
+permissions:
+  contents: read
+concurrency:
+  group: old-${{ github.run_number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone11old, os: macos-15, run: "bash safari-test/old.sh 16.0" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 55
+    env:
+      OUT: /tmp/out/
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir -p $OUT; sw_vers; nohup python3 safari-test/server.py > /tmp/server.log 2>&1 &
+          sleep 2
+      - run: ${{ matrix.run }}
+        continue-on-error: true
+      - if: always()
+        run: python3 safari-test/report.py ${{ matrix.name }}.html
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: /tmp/out/${{ matrix.name }}.html
+          archive: false
+          retention-days: 3
