@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8><body><script>
 const Q=new URLSearchParams(location.search),[w,h]=Q.get('s').split('x'),i=document.createElement('iframe');
 window.done=(D,e)=>fetch('/result',{method:'POST',body:JSON.stringify({test:'behave '+Q.get('b'),agent:'',D:{r:JSON.stringify(D),errors:e.join('; ')}})});
-i.style.cssText=`position:absolute;left:0;top:0;width:${w}px;height:${h}px;border:0`;i.src='/n/index.html';i.onload=()=>{const s=i.contentDocument.createElement('script');s.src='/behave.js';i.contentDocument.body.append(s)};document.body.append(i)
+i.style.cssText=`position:absolute;left:0;top:0;width:${w}px;height:${h}px;border:0`;i.src='/'+(Q.get('v')||'n')+'/index.html';i.onload=()=>{const s=i.contentDocument.createElement('script');s.src='/behave.js';i.contentDocument.body.append(s)};document.body.append(i)
 </script>

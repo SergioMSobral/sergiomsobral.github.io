@@ -9,11 +9,13 @@ open -a Simulator --args -CurrentDeviceUDID "$ID"; sleep 8
 count(){ if [ -f $OUT/results.txt ]; then grep -c "\"test\":\"$1" $OUT/results.txt || true; else echo 0; fi; }
 waitfor(){ for i in $(seq 1 $2); do [ "$(count "$1")" -gt 0 ] && return 0; sleep 2; done; echo "$1: no answer"; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__noanswer_$1.png"; return 1; }
 xcrun simctl openurl "$ID" "$U/warm.html"; sleep 12
-xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-up"; waitfor "$NAME-up" 220
+turn(){ osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e "tell application \"System Events\" to key code $1 using command down" || osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$2\" of menu \"Device\" of menu bar 1"; sleep 4; }
+# on its side first: turning the phone also takes away Safari's own tip, which covers a corner
+turn 123 "Rotate Left"
+xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-side"; waitfor "$NAME-side" 220
 xcrun simctl openurl "$ID" "$U/demos.html?b=$NAME"; waitfor "demos $NAME" 60
+turn 124 "Rotate Right"
+xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-up"; waitfor "$NAME-up" 220
 xcrun simctl openurl "$ID" "$U/behave.html?s=390x660&b=$NAME"; waitfor "behave $NAME" 40
 xcrun simctl openurl "$ID" "$U/real/app/index.html"; sleep 5; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__app.png"
-osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to key code 123 using command down' || osascript -e 'tell application "System Events" to tell process "Simulator" to click menu item "Rotate Left" of menu "Device" of menu bar 1'
-sleep 3
-xcrun simctl openurl "$ID" "$U/real/index.html?tag=$NAME-side"; waitfor "$NAME-side" 220
 xcrun simctl shutdown "$ID"
