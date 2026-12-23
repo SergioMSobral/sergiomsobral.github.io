@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: safari
+  group: safari-${{ github.run_number }}
   cancel-in-progress: true
 jobs:
   test:
