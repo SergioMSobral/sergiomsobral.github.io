@@ -14,9 +14,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iphone11a, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "0 0anim c canim" }
-          - { name: iphone11b, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "a aanim h b" }
-          - { name: iphone11c, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "a aanim 0 0anim" }
+          - { name: iphone11a, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "0 0anim c canim 0_2 0anim_2 c_2 canim_2" }
+          - { name: iphone11b, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "canim c 0anim 0 canim_2 c_2 0anim_2 0_2" }
+          - { name: iphone11c, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "0 c 0anim canim 0_2 c_2 0anim_2 canim_2" }
+          - { name: iphone17promax, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' iphone17promax", try: "0 0anim 0_2 0anim_2 0_3" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
