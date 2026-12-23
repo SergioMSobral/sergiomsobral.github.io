@@ -219,7 +219,7 @@ const MAKE = {
     for (let i = 0; i < 3600; i++) {
       const o = ODD.has(i) && !ST.check;
       put(
-        T, ((i / 60 | 0) - 29.5) * s, ((i % 60) - 29.5) * s, o ? -150 - 90 * R[i] : 0,
+        T, ((i / 60 | 0) - 29.5) * s, ((i % 60) - 29.5) * s, o ? -(small ? S() * .16 : 150) * (1 + .6 * R[i]) : 0,
         o ? s * 1.9 : s * .84, o ? 1 : 0
       )
     }
@@ -474,18 +474,22 @@ const MAKE = {
 
   count() {
     const T = mk({ flat: true, rx: .12, ry: .2 }),
-      u = B.w * .88 / 3,
+      /* as wide as the room, unless the two rows would then run into each other */
+      wide = Math.min(B.w * .88, B.h * 1.08),
+      up = -B.h * (small ? .22 : .2),
+      low = B.h * (small ? .28 : .2),
+      u = wide / 3,
       s = u * .86 / 24;
     for (let q = 0; q < 3; q++)
       for (let i = 0; i < 24; i++)
         for (let j = 0; j < 24; j++)
-          put(T, (q - 1) * u + (i - 11.5) * s, -B.h * .2 + (j - 11.5) * s, 0, s * .84);
-    const n = 1728, c = 72, s2 = B.w * .86 / 72;
+          put(T, (q - 1) * u + (i - 11.5) * s, up + (j - 11.5) * s, 0, s * .84);
+    const n = 1728, c = 72, s2 = wide * .977 / 72;
     for (let i = 0; i < n; i++)
-      put(T, ((i % c) - 35.5) * s2, B.h * .2 + ((i / c | 0) - 11.5) * s2, 0, s2 * .84, 1);
+      put(T, ((i % c) - 35.5) * s2, low + ((i / c | 0) - 11.5) * s2, 0, s2 * .84, 1);
     T.labels = [
-      ['three payments', -B.w * .43, -B.h * .2 - 12.5 * s - 14, 0],
-      ['one payment, the same share', -B.w * .43, B.h * .2 - 12 * s2 - 14, 0]
+      ['three payments', -wide * .489, up - 12.5 * s - 14, 0],
+      ['one payment, the same share', -wide * .489, low - 12 * s2 - 14, 0]
     ];
     T.left = true;
     return end(T)
@@ -771,7 +775,7 @@ const HINT = {
   paid: () => {
     const w = FR.filter(f => !f[1]).map(f => f[0]);
     return (w.length
-      ? `<b>${5-w.length} of 5 have paid.</b> Waiting for ${w.length>1?w.slice(0,-1).join(', ')+' and '+w.at(-1):w[0]}.`
+      ? `<b>${5-w.length} of 5 have paid.</b> Waiting for ${w.length>1?w.slice(0,-1).join(', ')+' and '+w[w.length-1]:w[0]}.`
       : '<b>All five have paid.</b>') +
       ' Everything here is invented.'
   },

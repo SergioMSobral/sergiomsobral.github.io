@@ -8,7 +8,14 @@
   --onfill: #0c0d0f;
   --pad: clamp(18px,3.6vw,68px);
   --bar: 96px;
-  --top: 56px
+  --top: 56px;
+  --room: 25;
+  --v: 1vh
+}
+
+/* on a phone: the height without the browser's own bars */
+@supports (height: 1svh) {
+  :root { --v: 1svh }
 }
 
 body.light {
@@ -21,12 +28,14 @@ body.light {
 
 * { box-sizing: border-box; min-width: 0 }
 html, body { height: 100%; overflow: hidden }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+a, button { touch-action: manipulation }
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 clamp(15px, 2.15vh, 20px)/1.52 Archivo, Bahnschrift, Arial, sans-serif;
+  font: 400 clamp(15px, calc(2.15*var(--v)), 20px)/1.52 Archivo, Bahnschrift, Arial, sans-serif;
   transition: background .45s, color .45s
 }
 
@@ -105,7 +114,7 @@ header a { font-size: 16px; padding: 10px 0 }
   font-size: .88em;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
-  margin-bottom: 2.2vh
+  margin-bottom: calc(2.2*var(--v))
 }
 
 .meta b { color: var(--ink); font-weight: 650 }
@@ -116,7 +125,7 @@ h1, h2 {
   margin: 0;
   font-weight: 760;
   font-stretch: 113%;
-  font-size: clamp(27px, min(3.1vw, 5.6vh), 58px);
+  font-size: clamp(27px, min(3.1vw, calc(5.6*var(--v))), 58px);
   line-height: 1.04;
   letter-spacing: -.022em;
   text-wrap: balance
@@ -125,7 +134,7 @@ h1, h2 {
 .tabs {
   display: flex;
   gap: 0;
-  margin: 2.6vh 0 0;
+  margin: calc(2.6*var(--v)) 0 0;
   border-bottom: 1px solid var(--line)
 }
 
@@ -147,7 +156,7 @@ h1, h2 {
   border-color: var(--hot)
 }
 
-.body { min-height: 35vh; padding-top: 2vh }
+.body { min-height: calc(35*var(--v)); padding-top: calc(2*var(--v)) }
 .body p { margin: 0 0 .95em; text-wrap: pretty }
 /* one sentence, one line; the wider space is a new topic */
 .body p > span { display: block }
@@ -156,7 +165,7 @@ h1, h2 {
 h1 + .body {
   font-size: 1.16em;
   line-height: 1.5;
-  padding-top: 3vh
+  padding-top: calc(3*var(--v))
 }
 
 .body q {
@@ -165,7 +174,7 @@ h1 + .body {
   font-style: italic;
   font-size: 1.12em;
   line-height: 1.38;
-  margin: 2vh 0 0;
+  margin: calc(2*var(--v)) 0 0;
   padding-left: 16px;
   border-left: 3px solid var(--hot)
 }
@@ -175,7 +184,7 @@ h1 + .body {
   font-size: 1.1em;
   font-weight: 600;
   line-height: 1.38;
-  margin: 2vh 0;
+  margin: calc(2*var(--v)) 0;
   padding-left: 16px;
   border-left: 3px solid var(--hot)
 }
@@ -369,11 +378,18 @@ h1 + .body {
 
 #who .no span { color: var(--hot) }
 
+/* the two lines on position are for browsers from before 2022, which do not know this element */
+dialog:not([open]) { display: none }
+
 dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
   border: 0;
   padding: 0;
   margin: 0;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   max-width: none;
   max-height: none;
@@ -406,11 +422,11 @@ dialog button {
 
 @media (max-width: 900px) {
   :root { --bar: 66px; --top: 46px }
-  body { font-size: clamp(14px, 2vh, 16.5px); line-height: 1.45 }
+  body { font-size: clamp(14px, calc(2*var(--v)), 16.5px); line-height: 1.45 }
 
   #text {
     left: var(--pad);
-    top: calc(var(--top) + 25vh);
+    top: calc(var(--top) + var(--room)*var(--v));
     justify-content: flex-start;
     padding-bottom: 12px
   }
@@ -418,7 +434,7 @@ dialog button {
   #hint { display: none }
   .meta { margin-bottom: 10px; padding-bottom: 6px }
   .meta i { display: none }
-  h1, h2 { font-size: clamp(22px, 3.6vh, 31px) }
+  h1, h2 { font-size: clamp(22px, calc(3.6*var(--v)), 31px) }
   .tabs { margin-top: 10px }
   .tabs button { padding: 11px 8px 11px 0; font-size: 13px }
   #who button { white-space: nowrap; line-height: 1 }
@@ -430,10 +446,10 @@ dialog button {
   }
 
   .body { min-height: 0; padding-top: 10px }
-  .body p { margin-bottom: 1.6vh }
+  .body p { margin-bottom: calc(1.6*var(--v)) }
   h1 + .body { font-size: 1.08em; padding-top: 12px }
   .body p > span + span { margin-top: .15em }
-  .body q, .body p[style] { margin-top: 1.4vh !important }
+  .body q, .body p[style] { margin-top: calc(1.4*var(--v)) !important }
   #bar { padding: 0 }
   .grp { display: none }
 
@@ -492,10 +508,46 @@ dialog button {
   body.list .go, body.list #all { display: none }
 }
 
-/* a phone on its side: the text takes the whole screen */
+/* a very small phone, on the pages with a long text: no drawing */
+body.bare #c, body.bare #who { display: none !important }
+body.bare #text { top: var(--top) }
+body.bare .meta { margin-bottom: 6px; padding-bottom: 4px }
+body.bare .tabs { margin-top: 4px }
+body.bare .body { padding-top: 7px }
+
+/* a tablet held upright: more room for the drawing, and larger text */
+@media (min-width: 600px) and (max-width: 900px) and (min-height: 800px) {
+  :root { --room: 42 }
+  body { font-size: 19px }
+  h1, h2 { font-size: 40px }
+  .tabs button { font-size: 17px }
+}
+
+/* a phone on its side: the text takes the whole screen, in two columns */
 @media (max-width: 900px) and (max-height: 480px) {
+  :root { --bar: 50px; --top: 38px }
   #c, #who { display: none !important }
-  #text { top: var(--top) !important }
+  #text { top: var(--top) !important; padding: 0 }
+  #text > * { max-width: none }
+  .meta { margin-bottom: 5px; padding-bottom: 3px }
+  .tabs { margin-top: 2px }
+  .tabs button { padding: 7px 8px 7px 0 }
+  .body, h1 + .body { columns: 2; column-gap: 28px; padding-top: 7px }
+  #all, #next { padding-top: 4px; padding-bottom: 4px }
+}
+
+/* a computer screen with little height */
+@media (min-width: 901px) and (max-height: 560px) {
+  :root { --bar: 72px; --top: 44px }
+  .meta { margin-bottom: 8px; padding-bottom: 6px }
+  .meta i { display: inline; margin-left: 10px }
+  .tabs { margin-top: 8px }
+  .tabs button { padding: 6px 14px 6px 0 }
+  .body { min-height: 0; padding-top: 8px }
+  .grp { padding-top: 6px; padding-bottom: 6px }
+  .grp > span { padding-bottom: 4px }
+  .grp a { padding-top: 3px; padding-bottom: 3px }
+  .grp a small { display: none }
 }
 
 @media (prefers-reduced-motion: reduce) {

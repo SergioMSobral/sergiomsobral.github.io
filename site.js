@@ -23,6 +23,13 @@ function phoneBox() {
 
 const cur = () => PAGES[page].steps[step];
 
+/* browsers from before 2022 have no windows of this kind: open and close it by hand */
+if (!$('#big').showModal)
+  Object.assign($('#big'), {
+    showModal() { this.open = true; this.setAttribute('open', '') },
+    close() { this.open = false; this.removeAttribute('open') }
+  });
+
 function draw3(burst) {
   const f = cur()[1];
   T0 = f;
@@ -99,7 +106,7 @@ function openBig(src, name, wide = 0) {
 }
 
 /* no scrolling: a long text first takes some room from the drawing (phone), then gets slightly smaller */
-let cut = 0;
+let cut = 0, room = .25;
 
 function fit() {
   const t = $('#text'), m = $('.mob'), f = RUN[cur()[1]];
@@ -108,18 +115,28 @@ function fit() {
     if (m.firstChild) m.firstChild.onclick = () => openBig(f[0], f[3])
   }
   t.style.top = t.style.fontSize = '';
-  const over = () => t.scrollHeight - t.clientHeight;
+  document.body.classList.remove('bare');
+  const over = () => t.scrollHeight - t.clientHeight,
+    smaller = () => {
+      for (let z = parseFloat(getComputedStyle(t).fontSize); z > 12.5 && over() > 0;) {
+        z -= .25;
+        t.style.fontSize = z + 'px'
+      }
+    };
   let c = 0;
   if (small) {
     if (over() > 0) {
       c = Math.min(over(), Math.round(H * .11));
-      t.style.top = `calc(var(--top) + 25vh - ${c}px)`
+      t.style.top = `calc(var(--top) + var(--room)*var(--v) - ${c}px)`
     }
-    B.h = H * .25 - 4 - c
+    B.h = H * room - 4 - c
   }
-  for (let z = parseFloat(getComputedStyle(t).fontSize); z > 12.5 && over() > 0;) {
-    z -= .25;
-    t.style.fontSize = z + 'px'
+  smaller();
+  /* a very small phone: this text takes the place of the drawing */
+  if (small && over() > 0) {
+    document.body.classList.add('bare');
+    t.style.top = t.style.fontSize = '';
+    smaller()
   }
   t.classList.toggle('more', over() > 1);
   const was = cut;
@@ -467,8 +484,9 @@ function size() {
     pad = Math.max(18, Math.min(68, W * .036)),
     top = parseFloat(cs.getPropertyValue('--top')),
     b = parseFloat(cs.getPropertyValue('--bar'));
+  room = parseFloat(cs.getPropertyValue('--room')) / 100;
   B = small
-    ? { x: 18, y: top, w: W - 36, h: H * .25 - 4 }
+    ? { x: 18, y: top, w: W - 36, h: H * room - 4 }
     : { x: pad, y: top + 6, w: W * .43, h: H - top - b - 46 };
   if (T) {
     fit();
