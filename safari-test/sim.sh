@@ -8,14 +8,18 @@ xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
 open -a Simulator --args -CurrentDeviceUDID "$ID"; sleep 8
 count(){ if [ -f $OUT/results.txt ]; then grep -c "\"test\":\"$1" $OUT/results.txt || true; else echo 0; fi; }
 waitfor(){ for i in $(seq 1 $2); do [ "$(count "$1")" -gt 0 ] && return 0; sleep 2; done; echo "$1: no answer"; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__noanswer_$1.png"; return 1; }
+touch $OUT/requests.txt
+# opens a page and checks that Safari really asked for it; if not, tries again
+go(){ for t in 1 2 3 4; do n=$(grep -cF "$1" $OUT/requests.txt); xcrun simctl openurl "$ID" "$U/$1"; for i in $(seq 1 12); do sleep 2; [ "$(grep -cF "$1" $OUT/requests.txt)" -gt "$n" ] && return 0; done; echo "$1: not asked for, try $t"; done; }
 xcrun simctl openurl "$ID" "$U/warm.html"; sleep 12
 turn(){ osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e "tell application \"System Events\" to key code $1 using command down" || osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$2\" of menu \"Device\" of menu bar 1"; sleep 4; }
 # on its side first: turning the phone also takes away Safari's own tip, which covers a corner
 turn 123 "Rotate Left"
-xcrun simctl openurl "$ID" "$U/real/index.html?p=1&tag=$NAME-side"; waitfor "$NAME-side" 420
-xcrun simctl openurl "$ID" "$U/demos.html?b=$NAME"; waitfor "demos $NAME" 60
+go "real/index.html?p=1&tag=$NAME-side"; waitfor "$NAME-side" 420
+go "demos.html?b=$NAME"; waitfor "demos $NAME" 60
 turn 124 "Rotate Right"
-xcrun simctl openurl "$ID" "$U/real/index.html?p=1&tag=$NAME-up"; waitfor "$NAME-up" 420
-xcrun simctl openurl "$ID" "$U/behave.html?s=390x660&b=$NAME"; waitfor "behave $NAME" 40
+go "real/index.html?p=1&tag=$NAME-up"; waitfor "$NAME-up" 420
+go "behave.html?s=390x660&b=$NAME"; waitfor "behave $NAME" 40
 xcrun simctl openurl "$ID" "$U/real/app/index.html"; sleep 5; xcrun simctl io "$ID" screenshot "$OUT/${NAME}__app.png"
 xcrun simctl shutdown "$ID"
+grep -E "real/|warm|demos|behave" $OUT/requests.txt | head -70
