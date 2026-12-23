@@ -103,9 +103,9 @@ const eur0 = (c) =>
 const amt = (c, cls = '') => h('span.amt', { class: 'amt ' + cls }, eur(c));
 
 const txt = (s) => String(s == null ? '' : s)
-  .split(/(€\s?\d[\d.,]*\d|€\s?\d|(?<![\d.,])\d+[.,]\d{2}(?![\d.,]))/)
+  .split(/(€\s?\d[\d.,]*\d|€\s?\d|[\d.,]*\d[\d.,]*)/)
   .filter(Boolean)
-  .map((x) => (/^€|^\d+[.,]\d{2}$/.test(x) ? h('span.amt', x) : x));
+  .map((x) => (/^€\s?\d|^\d+[.,]\d{2}$/.test(x) ? h('span.amt', x) : x));
 
 const whole = (vals, total) => {
   const r = vals.map((v) => Math.round(v / 100)),

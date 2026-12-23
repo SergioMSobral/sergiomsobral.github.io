@@ -1,5 +1,17 @@
 'use strict';
 /* The summary of the year, as a short series of cards. */
+/* browsers from before 2023 cannot draw a rounded square by themselves */
+if (!CanvasRenderingContext2D.prototype.roundRect)
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    this.moveTo(x + r, y);
+    this.arcTo(x + w, y, x + w, y + h, r);
+    this.arcTo(x + w, y + h, x, y + h, r);
+    this.arcTo(x, y + h, x, y, r);
+    this.arcTo(x, y, x + w, y, r);
+    this.closePath();
+  };
+
 const ez = (t) => 1 - Math.pow(1 - clamp(t), 3);
 
 const back = (t) => {

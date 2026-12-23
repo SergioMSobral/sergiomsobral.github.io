@@ -32,6 +32,8 @@ html, body {
   color-scheme: dark
 }
 
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+
 body {
   font: 400 17px/22px var(--ft);
   font-variant-numeric: tabular-nums;
@@ -2647,9 +2649,8 @@ img, svg { display: block }
   color: var(--l3)
 }
 
-.st-f ~ .st-art, .st-art:has(+.st-f:not(:empty)) {
-  bottom: calc(max(var(--sab), 20px) + 48px)
-}
+.st-f ~ .st-art { bottom: calc(max(var(--sab), 20px) + 48px) }
+.st-art:has(+.st-f:not(:empty)) { bottom: calc(max(var(--sab), 20px) + 48px) }
 
 .months { display: flex; gap: 6px }
 
@@ -3393,4 +3394,12 @@ img, svg { display: block }
     transition-duration: .01ms !important;
     transition-delay: 0s !important
   }
+}
+
+/* browsers from before 2023 cannot mix colours: plain dark greys instead */
+@supports not (background: color-mix(in srgb, red 50%, blue)) {
+  .disc, .pill, .ring, .ck-q, .se-tags > span, .se-tags .x { background: rgba(255, 255, 255, .08) }
+  .tile, .waits, .day, .chip.on { background: #26262a }
+  .mb-t i { background: #48484c }
+  .all .mb-t i { background: var(--c) }
 }
