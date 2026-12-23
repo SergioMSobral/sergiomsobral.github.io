@@ -1,6 +1,6 @@
 # Looks in each picture for the titles, lines and paragraphs that walk.js said are on the screen.
 # Safari can keep a text in the page and still not paint it; only a picture shows that.
-import json, os, glob, struct, subprocess
+import json, os, re, glob, struct, subprocess
 BAD = set()
 def bmp(f, turn):
     """the picture as (width, height, pixel function); sips on a Mac, Pillow elsewhere"""
@@ -42,7 +42,7 @@ def check(OUT):
     T = {}
     if not os.path.exists(OUT + 'rects.txt'): return ['paint: nothing to check']
     for l in open(OUT + 'rects.txt', encoding='utf-8'):
-        d = json.loads(l); F = glob.glob(OUT + '*__' + d['n'] + '.png'); tag = d['n'].rsplit('-', 1)[0] if not d['n'][-1].isdigit() else d['n'].rsplit('_', 1)[0].rsplit('-', 1)[0]
+        d = json.loads(l); F = glob.glob(OUT + '*__' + re.sub(r'[^\w-]', '_', d['n']) + '.png'); tag = d['n'].rsplit('-', 1)[0] if not d['n'][-1].isdigit() else d['n'].rsplit('_', 1)[0].rsplit('-', 1)[0]
         r = T.setdefault(tag, [0, 0, []])
         if not F: continue
         try: bad = one(F[0], d)
@@ -51,4 +51,4 @@ def check(OUT):
         else:
             r[0] += 1
             if bad: BAD.add(F[0]); r[2].append(d['n'].rsplit('-', 1)[-1] if '_' in d['n'].rsplit('-', 1)[-1] else d['n'][len(tag) + 1:]); r[2][-1] += ' [' + '; '.join(bad) + ']'
-    return ['## painted?'] + ['  %s: %d pictures looked at, %d without the page, %d with something missing %s' % (t, a, n, len(b), ' '.join(b)) for t, (a, n, b) in T.items()]
+    return ['## painted?'] + ['  %s: %d pictures looked at, %d without the page, %d with something missing %s' % (t, a, n, len(b), ' '.join(b)) + ('' if a else ' <-- NOTHING WAS CHECKED') for t, (a, n, b) in T.items()]
