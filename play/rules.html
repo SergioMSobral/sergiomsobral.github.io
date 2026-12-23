@@ -20,7 +20,7 @@
   h1 { font-size:23px; line-height:1.15; }
   .grey { color:var(--grey); }
   button { font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); min-height:44px; cursor:pointer; }
-  button:hover { border-color:var(--ink); }
+  @media (hover: hover) { button:hover { border-color:var(--ink); } }
   button:focus-visible { outline:3px solid var(--ink); outline-offset:-4px; }
   #list { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
   #list button { text-align:left; padding:3px 8px; font-size:13px; line-height:1.2; }
