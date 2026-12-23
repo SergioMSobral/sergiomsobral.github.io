@@ -83,12 +83,15 @@ function fitBig() {
   const f = $('#big iframe'), wide = f && +f.dataset.wide;
   if (!f) return;
   f.style.cssText = '';
-  if (!wide || W > 900) return;
-  const w = W,
-    h = $('#big').clientHeight - $('#big button').offsetHeight,
+  if (!wide || !small) return;
+  const e = getComputedStyle($('#big')),
+    l = parseFloat(e.paddingLeft) || 0,
+    o = parseFloat(e.paddingTop) || 0,
+    w = W - l - (parseFloat(e.paddingRight) || 0),
+    h = $('#big').clientHeight - o - $('#big button').offsetHeight,
     up = h > w,
     k = (up ? h : w) / wide;
-  f.style.cssText = `position:absolute;left:0;top:0;flex:none;transform-origin:0 0;width:${wide}px;height:${(up?w:h)/k}px;transform:${up?`translateX(${w}px) rotate(90deg) `:''}scale(${k})`
+  f.style.cssText = `position:absolute;left:${l}px;top:${o}px;flex:none;transform-origin:0 0;width:${wide}px;height:${(up?w:h)/k}px;transform:${up?`translateX(${w}px) rotate(90deg) `:''}scale(${k})`
 }
 
 function openBig(src, name, wide = 0) {
@@ -127,7 +130,7 @@ function fit() {
   if (small) {
     if (over() > 0) {
       c = Math.min(over(), Math.round(H * .11));
-      t.style.top = `calc(var(--top) + var(--room)*var(--v) - ${c}px)`
+      t.style.top = `calc(var(--st) + var(--top) + var(--room)*var(--v) - ${c}px)`
     }
     B.h = H * room - 4 - c
   }
@@ -476,14 +479,14 @@ $('#big button').onclick = () => $('#big').close();
 function size() {
   W = innerWidth;
   H = innerHeight;
-  small = W <= 900;
+  small = W <= 900 || W <= 1000 && H <= 480;
   dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr;
   cv.height = H * dpr;
   const cs = getComputedStyle(document.documentElement),
     pad = Math.max(18, Math.min(68, W * .036)),
-    top = parseFloat(cs.getPropertyValue('--top')),
-    b = parseFloat(cs.getPropertyValue('--bar'));
+    top = parseFloat(cs.getPropertyValue('--top')) + (parseFloat(cs.getPropertyValue('--st')) || 0),
+    b = parseFloat(cs.getPropertyValue('--bar')) + (parseFloat(cs.getPropertyValue('--sb')) || 0);
   room = parseFloat(cs.getPropertyValue('--room')) / 100;
   B = small
     ? { x: 18, y: top, w: W - 36, h: H * room - 4 }
