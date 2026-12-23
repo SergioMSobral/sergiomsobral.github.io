@@ -14,15 +14,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iphone11old, os: macos-15-intel, run: "bash safari-test/old.sh 16.0" }
-          - { name: iphone17promax, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' iphone17promax" }
-          - { name: iphone17pro, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro' iphone17pro" }
+          - { name: iphone11a, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "0 0anim c canim" }
+          - { name: iphone11b, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "a aanim h b" }
+          - { name: iphone11c, os: macos-15-intel, run: "bash safari-test/old.sh 16.0", try: "a aanim 0 0anim" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     env:
       OUT: /tmp/out/
-      TRY: "0 0anim a c b h aanim canim"
+      TRY: ${{ matrix.try }}
     steps:
       - uses: actions/checkout@v5
       - run: |
