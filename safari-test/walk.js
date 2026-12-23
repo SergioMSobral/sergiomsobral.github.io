@@ -1,4 +1,4 @@
-(async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms));const Q=new URLSearchParams(location.search),MS=+Q.get('ms')||(parent===window?1000:450);const TOP=parent===window,tag=Q.get('tag')||'',shot=n=>TOP?fetch('/shot?n='+tag+'-'+n).then(()=>0,()=>0):0;const st=document.createElement('style');st.textContent='.swap{animation:none!important}';document.head.append(st);
+(async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms));const Q=new URLSearchParams(location.search),MS=+Q.get('ms')||(parent===window?1000:450);const TOP=parent===window,tag=Q.get('tag')||'',shot=n=>TOP&&(!Q.get('p')||/now|how$|open|list|start/.test(n)||+n.slice(0,2)%2===0)?fetch('/shot?n='+tag+'-'+n).then(()=>0,()=>0):0;const st=document.createElement('style');st.textContent='.swap{animation:none!important}';document.head.append(st);
 const errs=[];addEventListener('error',e=>errs.push(e.message));addEventListener('unhandledrejection',e=>errs.push('P '+e.reason));if(window.__early)errs.push(...window.__early);
 for(let i=0;i<80&&!document.querySelector('.body');i++)await wait(100);
 const cv=document.getElementById('c'),g=cv.getContext('2d');const out=[],OPENED=[];let n=0;
