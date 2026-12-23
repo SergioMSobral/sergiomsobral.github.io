@@ -24,6 +24,6 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(b, T.get(e, 'application/octet-stream'))
     def do_POST(self):
         d = self.rfile.read(int(self.headers['Content-Length'])).decode()
-        with LOCK: open(OUT + 'results.txt', 'a', encoding='utf-8').write(d + '\n')
+        with LOCK: open(OUT + ('rects.txt' if self.path == '/rects' else 'results.txt'), 'a', encoding='utf-8').write(d + '\n')
         self.send(b'ok')
 http.server.ThreadingHTTPServer(('127.0.0.1', 8746), H).serve_forever()

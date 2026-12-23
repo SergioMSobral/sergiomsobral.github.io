@@ -13,6 +13,12 @@ touch $OUT/requests.txt
 go(){ for t in 1 2 3 4; do n=$(grep -cF "$1" $OUT/requests.txt); xcrun simctl openurl "$ID" "$U/$1"; for i in $(seq 1 12); do sleep 2; [ "$(grep -cF "$1" $OUT/requests.txt)" -gt "$n" ] && return 0; done; echo "$1: not asked for, try $t"; done; }
 xcrun simctl openurl "$ID" "$U/warm.html"; sleep 12
 turn(){ osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e "tell application \"System Events\" to key code $1 using command down" || osascript -e "tell application \"System Events\" to tell process \"Simulator\" to click menu item \"$2\" of menu \"Device\" of menu bar 1"; sleep 4; }
+# TRY="0 0anim a ...": only the painted-text check, upright, once for each possible fix (walk.js, FIX); 0 = the site as it is, anim = with the sliding, as visitors see it
+if [ -n "$TRY" ]; then
+  turn 123 "Rotate Left"; turn 124 "Rotate Right"
+  for v in $TRY; do f="${v%anim}"; q=""; [ "$f" != "$v" ] && q="&anim=1"; go "real/index.html?nobig=1&fix=$f$q&tag=$NAME-try$v-up"; waitfor "$NAME-try$v-up" 420; done
+  xcrun simctl shutdown "$ID"; exit 0
+fi
 # on its side first: turning the phone also takes away Safari's own tip, which covers a corner
 turn 123 "Rotate Left"
 go "real/index.html?p=1&tag=$NAME-side"; waitfor "$NAME-side" 420

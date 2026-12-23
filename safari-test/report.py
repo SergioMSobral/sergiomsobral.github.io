@@ -6,10 +6,14 @@ if os.path.exists(OUT + 'results.txt'):
         d = json.loads(l); txt.append('## ' + d['test'] + ' | ' + d.get('agent', '')[-60:])
         for r in d.get('R', []): txt.append('  ' + ' | '.join([r['size'], str(r['screens']) + ' screens', 'errors ' + json.dumps(r['errs']), 'safe ' + str(r.get('safe')), 'hover ' + str(r.get('hover')), 'demo shown after ms: ' + str(r.get('open')), str(len(r['out'])) + ' notes ' + json.dumps(r['out'])]))
         for k, v in d.get('D', {}).items(): txt.append('  ' + k + ' ' + json.dumps(v))
+try:
+    import paint; txt += paint.check(OUT)
+except Exception as e: txt.append('paint check failed: ' + repr(e))
 t = '\n'.join(txt) or 'no results'; print(t)
 open(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'), 'a').write('```\n' + t + '\n```\n')
 pics = ''
 for f in sorted(glob.glob(OUT + '*.png')):
+    if os.environ.get('TRY') and not (f in paint.BAD or '_start' in f or 'noanswer' in f): continue
     j = f[:-4] + '.jpg'; subprocess.run(['sips', '-Z', '760', '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', f, '--out', j], capture_output=True)
     if os.path.exists(j): pics += '<figure data-n="%s"><img src="data:image/jpeg;base64,%s"><figcaption>%s</figcaption></figure>' % (os.path.basename(f)[:-4], base64.b64encode(open(j, 'rb').read()).decode(), os.path.basename(f)[:-4])
 open(OUT + sys.argv[1], 'w', encoding='utf-8').write('<!doctype html><meta charset=utf-8><style>body{margin:6px;font:12px Arial;background:#999}figure{display:inline-block;margin:3px;vertical-align:top}img{height:300px;display:block}pre{white-space:pre-wrap;background:#fff}</style>' + pics + '<pre>' + html.escape(t) + '</pre>')
