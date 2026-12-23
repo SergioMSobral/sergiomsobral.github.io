@@ -15,11 +15,11 @@ jobs:
       matrix:
         include:
           - { name: mac, os: macos-26-intel, run: "bash safari-test/mac.sh" }
-          - { name: iphone17pro, os: macos-26, run: "bash safari-test/sim.sh 'iPhone 17 Pro' iphone17pro" }
+          - { name: iphone17pro, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro' iphone17pro" }
           - { name: iphone17promax, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' iphone17promax" }
           - { name: ipad, os: macos-15-intel, run: "bash safari-test/sim.sh 'iPad mini (A17 Pro)' ipadmini" }
           - { name: iphonese, os: macos-15-intel, run: "bash safari-test/sim.sh 'iPhone SE (3rd generation)' iphonese" }
-          - { name: iphone11old, os: macos-15, run: "bash safari-test/old.sh 16.0" }
+          - { name: iphone11old, os: macos-15-intel, run: "bash safari-test/old.sh 16.0" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
