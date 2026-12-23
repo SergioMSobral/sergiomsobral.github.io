@@ -14,6 +14,7 @@
   --sr: env(safe-area-inset-right, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
   --sl: env(safe-area-inset-left, 0px);
+  --home: min(11px, env(safe-area-inset-bottom, 0px));
   --v: 1vh
 }
 
@@ -494,7 +495,7 @@ dialog button {
   #all {
     display: block;
     flex: 1;
-    padding: 8px 14px calc(8px + var(--sb)) calc(14px + var(--sl));
+    padding: 8px 14px calc(8px + var(--sb)) calc(var(--pad) + var(--sl));
     line-height: 1.2;
     order: 1
   }
@@ -605,7 +606,9 @@ body.bare .body p { margin-bottom: 6px }
   body.bare .meta { margin-bottom: 3px; padding-bottom: 2px }
   body.bare:not(.half) .body p { margin-bottom: 3px }
   body.bare .body { padding-top: 3px }
-  #all, #next { padding-top: 4px; padding-bottom: 4px }
+  /* an iPhone on its side draws its home line over the lowest 13 pixels: the names move up, the bar stays as low as it is */
+  #all, #next { padding-top: 2px; padding-bottom: calc(2px + var(--home)) }
+  dialog button { padding-top: calc(12px - .4*var(--home)); padding-bottom: calc(12px + .4*var(--home)) }
 }
 
 /* the list of pages where there is little height: its groups side by side, the longest in two columns */
