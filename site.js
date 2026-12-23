@@ -103,14 +103,14 @@ function fitBig() {
   const f = $('#big iframe'), wide = f && +f.dataset.wide;
   if (!f) return;
   f.style.cssText = '';
-  $('#big').style.background = '';
+  const r = Object.values(RUN).find(x => x[0] === f.dataset.src);
+  /* round the light demos, and while they load: the colour of the page, not black */
+  $('#big').style.background = r && r !== RUN.phone ? 'var(--bg)' : '';
   if (!wide && !small) {
     /* a computer: the size of a phone, in the middle, as large as the window allows */
-    const r = Object.values(RUN).find(x => x[0] === f.dataset.src);
     if (!r) return;
     const h = $('#big').clientHeight - $('#big button').offsetHeight,
       k = Math.min((h - 24) / r[2], (W - 24) / r[1], 1.5);
-    if (r !== RUN.phone) $('#big').style.background = 'var(--bg)';
     f.style.cssText = `position:absolute;flex:none;transform-origin:0 0;width:${r[1]}px;height:${r[2]}px;left:${(W-r[1]*k)/2}px;top:${(h-r[2]*k)/2}px;transform:scale(${k})`;
     return
   }
@@ -750,6 +750,9 @@ function size() {
   fitBig()
 }
 
+/* on a touch screen the frame round what has the focus shows only after a key has been pressed */
+addEventListener('keydown', () => document.body.classList.add('keys'), true);
+addEventListener('pointerdown', () => document.body.classList.remove('keys'), true);
 addEventListener('resize', size);
 addEventListener('hashchange', show);
 Object.assign(MAKE, {

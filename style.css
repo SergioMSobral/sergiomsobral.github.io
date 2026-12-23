@@ -627,6 +627,9 @@ body.bare .body p { margin-bottom: 6px }
   .grp a small { display: none }
 }
 
+/* a finger needs no frame round what has the focus; it comes back with the first key */
+@media (hover: none) { body:not(.keys) :focus-visible { outline: none } }
+
 @media (prefers-reduced-motion: reduce) {
   .swap { animation: none }
   body, #bar { transition: none }
