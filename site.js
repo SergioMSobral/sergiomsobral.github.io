@@ -533,8 +533,19 @@ function show() {
 let calm = 0;
 const wake = () => { calm = 0 };
 
+/* an iPhone on its side first gives a width without the strips beside the camera, and corrects it without a word:
+   look again a few times a second */
+let looked = 0;
+
+function measure(now) {
+  if (now - looked < 200) return;
+  looked = now;
+  if (Math.abs(innerWidth - W) > 1 && Math.abs(document.documentElement.clientWidth - W) > 1) size()
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  measure(now);
   if (!T || now - last < 12 || $('#big').open) return;
   /* nothing moves, or the drawing is hidden: rest */
   if (calm > 5 || !cv.offsetWidth) {
@@ -822,10 +833,7 @@ function size() {
 addEventListener('keydown', () => document.body.classList.add('keys'), true);
 addEventListener('pointerdown', () => document.body.classList.remove('keys'), true);
 addEventListener('resize', size);
-/* an iPhone on its side first gives a width without the strips beside the camera, and corrects it without a word */
-const measure = () => { if (Math.abs(document.documentElement.clientWidth - W) > 1 && Math.abs(innerWidth - W) > 1) size() };
-if (window.ResizeObserver) new ResizeObserver(measure).observe(document.documentElement);
-[300, 1000, 2500].forEach(x => setTimeout(measure, x));
+
 addEventListener('hashchange', show);
 Object.assign(MAKE, {
   playpaid: MAKE.phone,
