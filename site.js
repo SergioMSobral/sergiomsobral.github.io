@@ -440,6 +440,16 @@ function bar() {
   })
 }
 
+/* Safari now and then leaves a piece of an earlier screen standing: after each step the text is painted once more */
+let again = 0;
+
+function repaint() {
+  const t = $('#text');
+  t.style.visibility = 'hidden';
+  void t.offsetHeight;
+  t.style.visibility = ''
+}
+
 function show() {
   document.body.classList.remove('list');
   if ($('#big').open) $('#big').close();
@@ -479,6 +489,8 @@ function show() {
   a.classList.remove('swap');
   void a.offsetWidth;
   a.classList.add('swap');
+  clearTimeout(again);
+  again = setTimeout(repaint, still ? 60 : 480);
   /* the keyboard keeps its place: the open tab, or the title where there are none */
   if (had) {
     const f = tx.querySelector('[aria-selected=true]') || tx.querySelector(h);
@@ -810,6 +822,10 @@ function size() {
 addEventListener('keydown', () => document.body.classList.add('keys'), true);
 addEventListener('pointerdown', () => document.body.classList.remove('keys'), true);
 addEventListener('resize', size);
+/* an iPhone on its side first gives a width without the strips beside the camera, and corrects it without a word */
+const measure = () => { if (Math.abs(document.documentElement.clientWidth - W) > 1 && Math.abs(innerWidth - W) > 1) size() };
+if (window.ResizeObserver) new ResizeObserver(measure).observe(document.documentElement);
+[300, 1000, 2500].forEach(x => setTimeout(measure, x));
 addEventListener('hashchange', show);
 Object.assign(MAKE, {
   playpaid: MAKE.phone,
