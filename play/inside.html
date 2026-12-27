@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<title>Look inside the new kitchen</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" media="print" onload="this.media='all'">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{height:100%;overflow:hidden;background:#ecebe8;color:#0c0d0f}
+body{font:15px/1.25 Archivo,Bahnschrift,Arial,sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh}
+#view{position:relative;flex:1;min-height:0;overflow:hidden;background:#d8d6d1 url(inside/first.jpg) center/cover}
+canvas,#plain{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{cursor:grab;touch-action:none}
+canvas.held{cursor:grabbing}
+#plain{object-fit:cover}
+#note{position:absolute;left:0;bottom:0;background:#ecebe8;padding:5px 10px 4px 0;font-size:13px;pointer-events:none}
+#wait{position:absolute;left:0;top:0;background:#ecebe8;padding:5px 10px 5px 0;font-weight:700}
+#wait:empty{display:none}
+button{font:inherit;font-weight:700;line-height:1.15;color:inherit;background:transparent;border:1px solid #0c0d0f;min-height:46px;padding:4px 8px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:#0c0d0f;color:#ecebe8}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,canvas:focus-visible{outline:3px solid #3f76c2;outline-offset:-5px}
+#to{position:absolute;left:0;top:0;border:0;min-height:0;padding:0;display:flex;align-items:center;gap:8px;white-space:nowrap}
+#to[hidden]{display:none}
+#to::before{content:"";width:26px;height:26px;background:#3f76c2;border:3px solid #ecebe8}
+#to span{background:#0c0d0f;color:#ecebe8;padding:5px 9px;font-size:14px}
+#keys{display:grid;grid-template-columns:repeat(3,1fr) 1.5fr;gap:6px;padding:8px 0 0}
+@media (max-width:480px){#keys{grid-template-columns:repeat(3,1fr);padding:8px 10px}#open{grid-column:1/-1;order:-1}#note,#wait{padding-left:10px}}
+@media (min-width:481px){body.top #keys{padding:8px 10px}body.top #note,body.top #wait{padding-left:10px}}
+</style>
+</head>
+<body>
+<main id="view">
+<canvas tabindex="0" role="img" aria-label="A view all round the new kitchen, drawn by computer. The arrow keys turn it."></canvas>
+<button type="button" id="to" hidden><span></span></button>
+<p id="wait" aria-live="polite"></p>
+<p id="note">Drawn by computer. An idea, nothing is decided.</p>
+</main>
+<div id="keys">
+<button type="button" data-to="mid">Kitchen</button>
+<button type="button" data-to="win">By the window</button>
+<button type="button" data-to="bath">Bathroom</button>
+<button type="button" id="open" aria-pressed="false">Open the cupboards</button>
+</div>
+
+<script>
+/* Six square pictures round a point make a view that can be turned. The pictures come from the 3D model of the flat. */
+const $ = s => document.querySelector(s), cv = $('canvas'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+if (parent === window || innerWidth !== 660) document.body.classList.add('top');
+/* yaw and pit: where the look starts, in degrees; walk: the next standing place, and the direction of its blue square */
+const SPOT = {
+  mid: { yaw: 197, pit: -10, walk: 'win', to: [173, -27], say: 'Walk to the window' },
+  win: { yaw: 328, pit: -12, walk: 'mid', to: [353, -27], say: 'Walk back' },
+  bath: { yaw: 338, pit: -12 }
+};
+const SIDE = ['r', 'l', 'u', 'd', 'f', 'b'], rad = Math.PI / 180;
+let here = 'mid', open = false, yaw = SPOT.mid.yaw, pit = SPOT.mid.pit, vy = 0, touched = false, zoom = 1, dirty = true;
+
+const gl = cv.getContext('webgl2', { antialias: false }) || cv.getContext('webgl', { antialias: false });
+const sets = {};
+let now = null, old = null, mix = 1, U = {};
+
+function program() {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o }, p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p;gl_Position=vec4(p,0.,1.);}'));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 v;uniform samplerCube a,b;uniform float m;uniform vec3 f,r,u;void main(){vec3 d=f+v.x*r+v.y*u;gl_FragColor=vec4(mix(textureCube(a,d).rgb,textureCube(b,d).rgb,m),1.);}'));
+  gl.linkProgram(p);
+  gl.useProgram(p);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const l = gl.getAttribLocation(p, 'p');
+  gl.enableVertexAttribArray(l);
+  gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
+  for (const n of 'abmfru') U[n] = gl.getUniformLocation(p, n);
+  gl.uniform1i(U.a, 0);
+  gl.uniform1i(U.b, 1)
+}
+
+/* the six pictures of one view; asked for once */
+function load(n) {
+  return sets[n] = sets[n] || Promise.all(SIDE.map(s => new Promise((ok, no) => {
+    const i = new Image();
+    i.onload = () => i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i);
+    i.onerror = () => { delete sets[n]; no(n) };
+    i.src = 'inside/' + n + '_' + s + '.jpg'
+  }))).then(async I => {
+    const t = gl.createTexture();
+    /* one side at a time, so that the page never stops */
+    for (let k = 0; k < 6; k++) {
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
+      gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + k, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, I[k]);
+      await new Promise(z => setTimeout(z, 16))
+    }
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, t);
+    for (const [k, v] of [['MIN_FILTER', 'LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']])
+      gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl['TEXTURE_' + k], gl[v]);
+    return t
+  })
+}
+
+let asked = 0;
+function go(to, wide) {
+  const n = ++asked, name = to === 'mid' && wide ? 'open' : to, moved = to !== here, walks = moved && SPOT[here].walk === to;
+  const slow = setTimeout(() => { if (n === asked) $('#wait').textContent = 'One moment…' }, 700);
+  load(name).then(t => {
+    clearTimeout(slow);
+    if (n !== asked) return;
+    $('#wait').textContent = '';
+    old = now || t;
+    now = t;
+    mix = still ? 1 : 0;
+    here = to;
+    open = wide;
+    if (moved && !walks) { yaw = SPOT[to].yaw; pit = SPOT[to].pit; vy = 0 }
+    zoom = walks && !still ? .8 : 1;
+    keys();
+    dirty = true
+  }, () => { clearTimeout(slow); if (n === asked) $('#wait').textContent = 'The picture did not arrive. Press again.' })
+}
+
+function keys() {
+  document.querySelectorAll('[data-to]').forEach(b => b.setAttribute('aria-pressed', b.dataset.to === here));
+  $('#open').setAttribute('aria-pressed', open);
+  $('#open').textContent = open ? 'Close the cupboards' : 'Open the cupboards';
+  $('#open').disabled = here !== 'mid';
+  $('#to span').textContent = SPOT[here].say || ''
+}
+
+let was = 0, sway = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (t - was) / 1000);
+  was = t;
+  if (!now) return;
+  /* until somebody touches it, the view sways a little */
+  if (!touched && !still) { sway += dt; yaw = SPOT.mid.yaw - 9 * Math.sin(sway * .45); dirty = true }
+  if (Math.abs(vy) > .5 && !held) { yaw += vy * dt; vy *= Math.pow(.04, dt); dirty = true }
+  if (mix < 1) { mix = Math.min(1, mix + dt / .7); dirty = true }
+  if (zoom < 1) { zoom = Math.min(1, zoom + dt / 3.5); dirty = true }
+  const d = Math.min(2, devicePixelRatio || 1), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; dirty = true }
+  if (!dirty || !w || !h) return;
+  dirty = false;
+  const a = yaw * rad, e = pit * rad, s = Math.sin(a), c = Math.cos(a), q = Math.sin(e), z = Math.cos(e), as = w / h,
+    /* upright: a taller view, so that it is not a slit */
+    ty = Math.tan((as > 1 ? 68 : 88) / 2 * rad) * zoom, tx = ty * as;
+  gl.viewport(0, 0, w, h);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, old);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, now);
+  gl.uniform1f(U.m, mix * mix * (3 - 2 * mix));
+  gl.uniform3f(U.f, s * z, q, c * z);
+  gl.uniform3f(U.r, c * tx, 0, -s * tx);
+  gl.uniform3f(U.u, -s * q * ty, z * ty, -c * q * ty);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  /* the blue square, where the next standing place is */
+  const S = SPOT[here], b = $('#to');
+  let on = false;
+  if (S.walk) {
+    const m = S.to[0] * rad, l = S.to[1] * rad, X = Math.sin(m) * Math.cos(l), Y = Math.sin(l), Z = Math.cos(m) * Math.cos(l),
+      f = X * s * z + Y * q + Z * c * z, r = (X * c - Z * s) / f / tx, u = (-X * s * q + Y * z - Z * c * q) / f / ty;
+    on = f > .1 && Math.abs(r) < .97 && u > -.96 && u < .96;
+    if (on) b.style.transform = `translate(${(r + 1) / 2 * cv.clientWidth - 13}px,${(1 - u) / 2 * cv.clientHeight - 13}px)` + (r > .45 ? ' translateX(calc(26px - 100%))' : '');
+    b.style.flexDirection = r > .45 ? 'row-reverse' : ''
+  }
+  b.hidden = !on
+}
+
+/* ---------- looking around ---------- */
+let held = null;
+const turn = (x, y) => { yaw += x; pit = Math.max(-80, Math.min(80, pit + y)); touched = dirty = true };
+cv.addEventListener('pointerdown', e => { held = [e.clientX, e.clientY, e.timeStamp]; vy = 0; touched = true; cv.setPointerCapture(e.pointerId); cv.classList.add('held') });
+cv.addEventListener('pointermove', e => {
+  if (!held) return;
+  const k = 68 / cv.clientHeight * 1.15, dx = -(e.clientX - held[0]) * k, dt = Math.max(1, e.timeStamp - held[2]);
+  turn(dx, (e.clientY - held[1]) * k);
+  vy = vy * .6 + dx / dt * 400;
+  held = [e.clientX, e.clientY, e.timeStamp]
+});
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (held && e.timeStamp - held[2] > 90 || still) vy = 0; held = null; cv.classList.remove('held') });
+cv.addEventListener('keydown', e => {
+  const k = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, 8], ArrowDown: [0, -8] }[e.key];
+  if (k) { e.preventDefault(); turn(...k) }
+});
+document.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { touched = true; go(b.dataset.to, b.dataset.to === here && open) });
+$('#open').onclick = () => { touched = true; go('mid', !open) };
+$('#to').onclick = () => { touched = true; go(SPOT[here].walk, false) };
+
+/* opened from a disk, the browser keeps the pictures from the drawing: the still one is shown */
+if (gl && location.protocol !== 'file:') {
+  program();
+  keys();
+  go('mid', false);
+  sets.mid.then(() => ['open', 'win', 'bath'].reduce((p, n) => p.then(() => load(n)), Promise.resolve())).catch(() => {});
+  requestAnimationFrame(frame);
+  addEventListener('resize', () => dirty = true);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); now = null });
+  cv.addEventListener('webglcontextrestored', () => { for (const n in sets) delete sets[n]; program(); go(here, open) })
+} else {
+  $('#wait').textContent = '';
+  cv.outerHTML = '<img id="plain" src="inside/first.jpg" alt="The new kitchen, drawn by computer">';
+  $('#keys').remove()
+}
+</script>
+</body>
+</html>
