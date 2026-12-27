@@ -9,7 +9,13 @@ if os.path.exists(OUT + 'results.txt'):
 try:
     import paint; txt += paint.check(OUT)
 except Exception as e: txt.append('paint check failed: ' + repr(e))
+if os.path.exists(OUT + 'twice.txt'):
+    K = [json.loads(l) for l in open(OUT + 'twice.txt', encoding='utf-8')]; Z = [k for k in K if k[1] != 0]
+    txt.append('## something old left standing? %d screens painted twice, %d differ %s' % (len(K), len(Z), json.dumps(Z)))
 t = '\n'.join(txt) or 'no results'; print(t)
+# the same lines as notes on the run: those can be read without signing in (notes.py)
+i = t.find('## painted?')
+for l in [x.strip() for x in (t[:i] if i >= 0 else t).split('\n') if ' screens | ' in x] + [x for x in t.split('\n') if x.startswith('## something old')] + (t[i:].split('\n')[1:9] if i >= 0 else []): print('::notice title=' + sys.argv[1] + '::' + l.strip()[:3000].replace('%', '%25'))
 open(os.environ.get('GITHUB_STEP_SUMMARY', '/dev/null'), 'a').write('```\n' + t + '\n```\n')
 pics = ''
 for f in sorted(glob.glob(OUT + '*.png')):
