@@ -1,0 +1,47 @@
+name: Two iPhones in parts
+on:
+  push:
+    branches: [safari-test]
+    paths: [safari-test/go_parts.txt]
+permissions:
+  contents: read
+concurrency:
+  group: parts-${{ github.run_number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: max-side-1, os: macos-26-intel, parts: 'side:start:addon', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: max-side-2, os: macos-26-intel, parts: 'side:addon:house', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: max-side-3, os: macos-26-intel, parts: 'side:house:start', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: max-up-1, os: macos-26-intel, parts: 'up:start:addon', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: max-up-2, os: macos-26-intel, parts: 'up:addon:house', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: max-up-3, os: macos-26-intel, parts: 'up:house:start', run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' max" }
+          - { name: old-side-1, os: macos-15-intel, parts: 'side:start:paid', run: "bash safari-test/old.sh 16.0" }
+          - { name: old-side-2, os: macos-15-intel, parts: 'side:paid:start', run: "bash safari-test/old.sh 16.0" }
+          - { name: old-up-1, os: macos-15-intel, parts: 'up:start:paid', run: "bash safari-test/old.sh 16.0" }
+          - { name: old-up-2, os: macos-15-intel, parts: 'up:paid:start', run: "bash safari-test/old.sh 16.0" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 85
+    env:
+      OUT: /tmp/out/
+      PARTS: ${{ matrix.parts }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          mkdir -p $OUT; sw_vers; nohup python3 safari-test/server.py > /tmp/server.log 2>&1 &
+          sleep 2
+      - run: ${{ matrix.run }}
+        continue-on-error: true
+      - if: always()
+        run: python3 safari-test/report.py ${{ matrix.name }}.html
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          path: /tmp/out/${{ matrix.name }}.html
+          archive: false
+          retention-days: 3
