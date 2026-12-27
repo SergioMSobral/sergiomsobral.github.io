@@ -22,7 +22,7 @@ jobs:
           - { name: iphone11old, os: macos-15-intel, run: "bash safari-test/old.sh 16.0" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    timeout-minutes: 85
     env:
       OUT: /tmp/out/
     steps:
