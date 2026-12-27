@@ -17,7 +17,7 @@ jobs:
           - { name: iphone17promax, os: macos-26-intel, run: "bash safari-test/sim.sh 'iPhone 17 Pro Max' iphone17promax" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 55
+    timeout-minutes: 85
     env:
       OUT: /tmp/out/
     steps:
