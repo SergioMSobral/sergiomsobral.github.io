@@ -13,12 +13,14 @@ const RUN = {
   playpaid: ['play/paid.html', 430, 560, 'Who has paid, to play with'],
   playrules: ['play/rules.html', 430, 560, 'Try to get past my rules'],
   playflat: ['play/flat.html', 430, 560, 'How warm would it get'],
-  playaddon: ['play/addon.html', 430, 560, 'One button for the whole team']
+  playaddon: ['play/addon.html', 430, 560, 'One button for the whole team'],
+  /* 'whole': opened large, it takes the whole window. Then the picture that a phone shows in its place */
+  playinside: ['play/inside.html', 660, 540, 'Look inside the new kitchen', 'whole', 'play/inside/first.jpg']
 };
 
 function phoneBox() {
   const f = RUN[T0] || RUN.phone,
-    k = Math.min(B.h * (small ? .7 : .88) / f[2], B.w * .94 / f[1], 1.12);
+    k = Math.min(B.h * (small ? f[5] ? .8 : .7 : .88) / f[2], B.w * .94 / f[1], 1.12);
   return { h: f[2] * k, w: f[1] * k, k }
 }
 
@@ -104,6 +106,7 @@ function fitBig() {
   if (!f) return;
   f.style.cssText = '';
   const r = Object.values(RUN).find(x => x[0] === f.dataset.src);
+  if (r && r[4]) return;
   /* round the light demos, and while they load: the colour of the page, not black */
   $('#big').style.background = r && r !== RUN.phone ? 'var(--bg)' : '';
   if (!wide && !small) {
@@ -199,7 +202,19 @@ function caption(x, w, foot) {
 /* a phone on its side, or a window just as low */
 const flat = () => W <= 1000 && H <= (W < 560 ? 480 : 540);
 
+/* the start page: the doors take the whole window, and the style sheet does the fitting */
+function fitHome() {
+  const t = $('#text'), was = [B.x, B.y, B.w, B.h].join();
+  document.body.classList.remove('bare', 'half', 'under', 'cut');
+  t.classList.remove('more');
+  t.style.top = t.querySelector('.body').style.cssText = '';
+  B = { x: 0, y: t.offsetTop, w: W, h: t.offsetHeight };
+  plan = '';
+  return was !== [B.x, B.y, B.w, B.h].join()
+}
+
 function fit() {
+  if (PAGES[page].home) return fitHome();
   const t = $('#text'), b = t.querySelector('.body'), body = document.body, side = flat(),
     was = [B.x, B.y, B.w, B.h, body.className].join(), here = [page, W, H, fonts].join();
   const over = () => t.scrollHeight - t.clientHeight,
@@ -317,8 +332,23 @@ function fit() {
 }
 
 function app() {
-  const f = RUN[cur()[1]], on = !!f && !small, p = $('#phone');
-  if (on) {
+  const f = RUN[cur()[1]], still1 = small && f && f[5], on = !!f && (!small || !!still1), p = $('#phone');
+  p.onclick = null;
+  if (still1) {
+    /* a phone: a picture of what opens, and a press on it opens it */
+    if (p.dataset.src !== f[5]) {
+      p.dataset.src = f[5];
+      p.innerHTML = `<img src="${f[5]}" alt="${f[3]}">`
+    }
+    p.onclick = () => openBig(f[0], f[3]);
+    const b = phoneBox();
+    Object.assign(p.style, {
+      width: b.w + 'px',
+      height: b.h + 'px',
+      left: B.x + B.w / 2 - b.w / 2 + 'px',
+      top: B.y + B.h / 2 - b.h / 2 + 'px'
+    })
+  } else if (on) {
     if (p.dataset.src !== f[0]) {
       p.dataset.src = f[0];
       p.innerHTML = `<iframe title="${f[3]}" src="${f[0]}" style="width:${f[1]}px;height:${f[2]}px"></iframe>`
@@ -352,7 +382,14 @@ function app() {
       delete p.dataset.src
     }, 800);
   document.querySelectorAll('[data-open]').forEach(b =>
-    b.onclick = () => openBig(b.dataset.open, b.textContent, +b.dataset.wide))
+    b.onclick = () => openBig(b.dataset.open, b.textContent, +b.dataset.wide));
+  /* the doors of the start page: the drawing answers to the mouse and to the keyboard */
+  document.querySelectorAll('.doors a').forEach((e, q) => {
+    const on = () => { ST.door = q; wake() }, off = () => { if (ST.door === q) ST.door = -1; wake() };
+    e.onpointerenter = v => { if (v.pointerType !== 'touch') on() };
+    e.onfocus = on;
+    e.onpointerleave = e.onblur = off
+  })
 }
 
 /* ---------- going around ---------- */
@@ -381,8 +418,8 @@ function shut() {
 function bar() {
   const G = [...new Set(PAGES.map(p => p.g))];
   $('#bar').innerHTML = G.map(q => {
-    const L = PAGES.map((p, i) => [p, i]).filter(x => x[0].g === q);
-    return `<div class="grp" style="--n:${L.length}"><span>${q||'&nbsp;'}</span><div>${L.map(([p,i])=>`<a href="${url(i,0)}" data-i="${i}">${p.nav}<small>${p.date}</small></a>`).join('')}</div></div>`
+    const L = PAGES.map((p, i) => [p, i]).filter(x => x[0].g === q && !x[0].sub);
+    return `<div class="grp" style="--n:${L.length}"><span>${q||'&nbsp;'}</span><div>${L.map(([p,i])=>`<a href="${url(i,0)}" data-i="${i}" class="c${p.id==='house'?3:['','At work','At home, with Claude'].indexOf(p.g)}">${p.nav}<small>${p.date}</small></a>`).join('')}</div></div>`
   }).join('') +
     `<button type="button" id="shut">Close it</button><button type="button" id="all"></button><div class="go"><button type="button" id="back" aria-label="Back">‹</button><button type="button" id="next"></button></div>`;
   $('#next').onclick = () => go(nextOf() || [0, 0]);
@@ -415,6 +452,11 @@ function show() {
   seen.add(p);
   const P = PAGES[p], c = P.steps[st], n = nextOf();
   document.body.classList.toggle('light', !!P.light);
+  if (moved) {
+    document.body.classList.toggle('home', !!P.home);
+    ST.door = -1;
+    box()
+  }
   const tx = $('#text'), h = P.h1 ? 'h1' : 'h2', had = tx.contains(document.activeElement);
   if (moved && $('#big iframe')) $('#big iframe').remove();
   if (moved)
@@ -447,7 +489,7 @@ function show() {
   const re = fit();
   document.querySelectorAll('.grp a').forEach(x => {
     const i = +x.dataset.i;
-    x.classList.toggle('on', i === p);
+    x.classList.toggle('on', i === p || !!P.sub && i === p - 1);
     x.classList.toggle('seen', seen.has(i));
     i === p ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current')
   });
@@ -455,13 +497,14 @@ function show() {
     ? `<small>Next${n[0]!==p?' page':''}</small><b>${n[0]===p?PAGES[p].steps[n[1]][0]:PAGES[n[0]].nav}</b>`
     : '<small>That was all</small><b>Back to the start</b>';
   $('#back').disabled = !prevOf();
-  $('#all').innerHTML = `<small>All pages, ${p+1} of ${PAGES.length}</small><b>${P.nav}</b>`;
+  const main = PAGES.filter(x => !x.sub);
+  $('#all').innerHTML = `<small>All pages, ${main.indexOf(P.sub ? PAGES[p-1] : P)+1} of ${main.length}</small><b>${P.nav}</b>`;
   document.title = (p ? P.title + ' · ' : '') + 'Sérgio Medeiro';
   $('#said').textContent = P.title + (c[0] ? ', ' + c[0] : '');
   const same = T0 === c[1];
   yaw = pit = vy = vp = 0;
   if (!same || moved || re) {
-    if (c[1] === 'cube') ST.cube = p ? 1 : (T ? 1 : 0);
+    if (c[1] === 'cube') ST.cube = P.sub && moved ? 0 : 1;
     draw3(moved ? 1 : .35);
     if (c[1] === 'cube' && !ST.cube)
       setTimeout(() => {
@@ -496,11 +539,14 @@ function frame(now) {
     ink[i] += (gi[i] - ink[i]) * e;
     bgc[i] += (gb[i] - bgc[i]) * e
   }
-  const hot = lite ? [63, 118, 194] : [100, 150, 221], L = 15, pal = [[], []];
+  if (T.go) T.go(now / 1000);
+  /* 0 the ink, 1 the blue of the drawings, 2 to 4 the doors of the start page */
+  const L = 15, pal = [[], [], [], [], []],
+    hue = [ink, lite ? [63, 118, 194] : [100, 150, 221], [111, 159, 224], [208, 117, 88], [158, 184, 127]];
   for (let q = 0; q <= L; q++) {
     const m = q / L * .66;
-    for (let h = 0; h < 2; h++) {
-      const c = h ? hot : ink;
+    for (let h = 0; h < 5; h++) {
+      const c = hue[h];
       pal[h].push(`rgb(${c.map((v,i)=>Math.round(v+(bgc[i]-v)*m))})`)
     }
   }
@@ -519,8 +565,8 @@ function frame(now) {
   }
   pit = Math.max(-1.3, Math.min(1.3, pit));
   const look = T.still || still ? 0 : 1,
-    ay = T.still ? 0 : T.ry + (T.spin ? turn : 0) + yaw + px * .22 * look,
-    ax = T.still ? 0 : T.rx + pit + py * .16 * look,
+    ay = T.still || T.fix ? 0 : T.ry + (T.spin ? turn : 0) + yaw + px * .22 * look,
+    ax = T.still || T.fix ? 0 : T.rx + pit + py * .16 * look,
     cy1 = Math.cos(ay),
     sy1 = Math.sin(ay),
     cp = Math.cos(ax),
@@ -531,12 +577,12 @@ function frame(now) {
     Rz = S() * .55,
     fx = T.flat ? Math.max(.2, Math.abs(cy1)) : 1,
     fy = T.flat ? Math.max(.2, Math.abs(cp)) : 1,
-    rad = small ? 54 : 92,
+    rad = T.fix ? 44 : small ? 54 : 92,
     t = now / 1000,
     kf = Math.pow(.9, dt);
   let most = 0;
   for (let i = 0; i < N; i++) {
-    const k = still ? 1 : 1 - Math.pow(1 - speed[i], dt),
+    const k = still ? 1 : 1 - Math.pow(1 - speed[i] * (T.go ? 2.2 : 1), dt),
       ty = T.dyn ? T.dyn(i, still ? 0 : t) : T.y[i];
     cx[i] += (T.x[i] - cx[i]) * k;
     cy[i] += (ty - cy[i]) * (T.dyn ? Math.min(1, k * 2.4) : k);
@@ -573,7 +619,7 @@ function frame(now) {
   for (let j = 0; j < N; j++) {
     const i = ord[j];
     if (ca[i] < .03 || cw[i] < .25) continue;
-    const q = T.flat ? 0 : Math.max(0, Math.min(L, Math.round((key[i] + Rz) / (2 * Rz) * L))),
+    const q = T.flat || T.fix ? 0 : Math.max(0, Math.min(L, Math.round((key[i] + Rz) / (2 * Rz) * L))),
       c = pal[T.t[i]][q];
     if (c !== fs) {
       fs = c;
@@ -587,7 +633,7 @@ function frame(now) {
     const w = cw[i] * ss[i] * fx, h = ch[i] * ss[i] * fy;
     g.fillRect(sx[i] - w / 2, sy[i] - h / 2, w, h)
   }
-  calm = most < .05 && !drag && (still || !T.spin && !T.dyn) && Math.abs(vy) + Math.abs(vp) < 1e-5 &&
+  calm = most < .05 && !drag && (still || !T.spin && !T.dyn && !T.go) && Math.abs(vy) + Math.abs(vp) < 1e-5 &&
     Math.abs(gi[0] - ink[0]) < .5 && (!(T.flat || T.sway) || Math.abs(yaw) + Math.abs(pit) < .001) ? calm + 1 : 0;
   g.globalAlpha = 1;
   T.proj = (x, y, z) => {
@@ -726,6 +772,9 @@ addEventListener('keydown', e => {
 }
 $('#big button').onclick = () => $('#big').close();
 
+/* where the drawing goes; the start page has its own place for it */
+let box = () => {};
+
 function size() {
   W = innerWidth;
   H = innerHeight;
@@ -742,9 +791,12 @@ function size() {
     $('#hint').removeAttribute('style');
     shut()
   }
-  B = small
-    ? { x: 18, y: top, w: W - 36, h: H * .25 }
-    : { x: pad, y: top + 6, w: W * .43, h: H - top - b - (W < 1200 ? 62 : 46) };
+  box = () => {
+    B = small
+      ? { x: 18, y: top, w: W - 36, h: H * .25 }
+      : { x: pad, y: top + 6, w: W * .43, h: H - top - b - (W < 1200 ? 62 : 46) }
+  };
+  box();
   top0 = top;
   if (T) {
     fit();
@@ -763,13 +815,15 @@ Object.assign(MAKE, {
   playpaid: MAKE.phone,
   playrules: MAKE.phone,
   playflat: MAKE.phone,
-  playaddon: MAKE.phone
+  playaddon: MAKE.phone,
+  playinside: MAKE.phone
 });
 Object.assign(HINT, {
   playpaid: () => '<b>Press the payments</b> and switch how they are counted.',
   playrules: () => '<b>You are the AI.</b> Pick something to do.',
   playflat: () => '<b>Switch things on</b> and see how much it helps.',
-  playaddon: () => '<b>One button.</b> Keep the whole team covered.'
+  playaddon: () => '<b>One button.</b> Keep the whole team covered.',
+  playinside: () => small ? '<b>Press the picture</b> to look around.' : '<b>Drag to look around.</b> Press the blue square to walk there.'
 });
 bar();
 size();

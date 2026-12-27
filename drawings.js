@@ -82,7 +82,7 @@ const MN = [
 
 const FR = [['Ana', 1], ['Bruno', 1], ['Carla', 1], ['Diogo', 0], ['Eva', 1]],
   OFF = new Set([17]),
-  ST = { cube: 1, check: 0, funnel: 0, rubik: 0, sun: 0, links: 0, hello: 0 };
+  ST = { cube: 1, check: 0, funnel: 0, rubik: 0, sun: 0, links: 0, hello: 0, door: -1 };
 
 function words(lines, sq) {
   const T = mk({ flat: true }),
@@ -707,6 +707,78 @@ const MAKE = {
 
   hello: () => words([['OLÁ', 'HELLO', 'HOLA'][ST.hello]]),
 
+  /* the start page: one drawing in each door, turning on its own. Each has its own colour (2, 3, 4: site.js), and the one that is pointed at grows */
+  doors() {
+    const T = mk({ fix: true }), F = [...document.querySelectorAll('.doors i')], P = [];
+    const bars = q => {
+      for (let i = 0; i < 7; i++)
+        for (let k = 0; k < 7; k++) {
+          const h = 2 + Math.round((i + k) * .62 + 2.2 * R[i * 7 + k + 60]);
+          for (let j = 0; j < h; j++) P.push([q, (i - 3) * 1.5, 5.6 - j, (k - 3) * 1.5, j > h - 3 ? 1 : 0, 1.05])
+        }
+    };
+    const cube = q => {
+      const n = 11, c = (n - 1) / 2;
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++)
+          for (let k = 0; k < n; k++)
+            if (!i || !j || !k || i === n - 1 || j === n - 1 || k === n - 1)
+              P.push([q, i - c, j - c, k - c, R[P.length + 900] < .25 ? 1 : 0, 1])
+    };
+    /* a room without its roof: two walls with windows, a row of cupboards, a table */
+    const roomy = q => {
+      const X = 17, Z = 13, u = .82, at = (x, y, z, h) => P.push([q, (x - 8) * u, 3.2 - y * u, (z - 6) * u, h, u]);
+      for (let x = 0; x < X; x++) for (let z = 0; z < Z; z++) at(x, 0, z, 0);
+      for (let y = 1; y < 9; y++) {
+        for (let x = 0; x < X; x++) if (!(y > 3 && y < 7 && (x > 9 && x < 15))) at(x, y, 0, 0);
+        for (let z = 1; z < Z; z++) if (!(y < 7 && z > 8 && z < 12)) at(0, y, z, 0)
+      }
+      for (let x = 2; x < X; x++) for (let y = 1; y < 4; y++) { at(x, y, 3, 1); if (y === 3) for (let z = 1; z < 3; z++) at(x, y, z, 1) }
+      for (let x = 7; x < 12; x++) for (let z = 7; z < 10; z++) at(x, 3, z, 0);
+      for (const [x, z] of [[7, 7], [11, 7], [7, 9], [11, 9]]) for (let y = 1; y < 3; y++) at(x, y, z, 0)
+    };
+    bars(0);
+    cube(1);
+    roomy(2);
+    T.P = P;
+    const s = F.map(f => {
+      let x = f.offsetWidth / 2, y = f.offsetHeight / 2, e = f;
+      while (e && e.id !== 'text') { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent }
+      const t = document.getElementById('text');
+      return { x: x + t.offsetLeft - B.x - B.w / 2, y: y + t.offsetTop - B.y - B.h / 2, r: Math.min(f.offsetWidth / 21, f.offsetHeight / 17.5) }
+    });
+    /* called for every picture: t in seconds */
+    const g = [1, 1, 1], d = [1, 1, 1], tilt = [.5, .56, .62], start = [.42, .6, 2.5];
+    let was = 0, a = start.slice();
+    T.go = t => {
+      const dt = Math.min(.1, t - was || 0);
+      was = t;
+      for (let q = 0; q < 3; q++) {
+        const on = ST.door === q, off = ST.door > -1 && !on;
+        g[q] += ((on ? 1.13 : 1) - g[q]) * (still ? 1 : .12);
+        d[q] += ((off ? .42 : 1) - d[q]) * (still ? 1 : .12);
+        /* the room swings a little, so that its open side is always in front */
+        if (q < 2) a[q] += dt * (on ? .85 : .2);
+        else a[q] = start[q] + Math.sin(t * (still ? 0 : .35)) * .42
+      }
+      for (let i = 0; i < P.length; i++) {
+        const p = P[i], q = p[0], z = s[q];
+        if (!z || !z.r) { T.a[i] = 0; continue }
+        const c = Math.cos(a[q]), n = Math.sin(a[q]), ct = Math.cos(tilt[q]), st = Math.sin(tilt[q]),
+          x = p[1] * c + p[3] * n, w = p[3] * c - p[1] * n, y = p[2] * ct + w * -st, k = p[2] * st + w * ct, r = z.r * g[q];
+        T.x[i] = z.x + x * r;
+        T.y[i] = z.y + y * r;
+        T.z[i] = k * 3;
+        T.w[i] = T.h[i] = Math.max(1.6, r * .62 * p[5]);
+        T.a[i] = Math.max(.12, Math.min(1, (.62 - k * .055) * d[q]));
+        T.t[i] = p[4] && (ST.door === q || ST.door < 0) ? q + 2 : 0
+      }
+    };
+    T.go(0);
+    T.n = P.length;
+    return end(T)
+  },
+
   sheet() {
     const T = mk({ flat: true, rx: .2, ry: .36 }),
       dx = B.w * .9 / 12,
@@ -746,6 +818,7 @@ const ACT = {
 const D = ' A drawing, not real figures.';
 
 const HINT = {
+  doors: () => '',
   cube: () =>
     ST.cube
       ? '<b>Press the squares</b> to scatter them. Drag to turn.'
@@ -780,7 +853,7 @@ const HINT = {
       ? (OFF.size === 1
         ? 'The countdown of the one who left is paused.'
         : `The countdowns of the ${OFF.size} who left are paused.`)
-      : 'Press one to make them leave.') +
+      : 'Each block is a person. <b>Press</b> one to make them leave.') +
     D,
   disc0: () => '<b>59,782 files</b>, 456 GB. One square is 20 files.',
   pilot: () => '<b>41 files</b> first. One block is one file.',

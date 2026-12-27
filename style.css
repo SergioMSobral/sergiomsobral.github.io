@@ -4,6 +4,13 @@
   --soft: #9ba1a7;
   --line: #2b2f34;
   --hot: #8ab2ea;
+  /* the three doors: work, projects with Claude (Claude's own orange), the flat; and the same, dimmed, for a page not visited yet */
+  --c1: #6f9fe0;
+  --c2: #d97757;
+  --c3: #93ac76;
+  --d1: #405a7f;
+  --d2: #7a4837;
+  --d3: #566446;
   --fill: #8ab2ea;
   --onfill: #0c0d0f;
   --pad: clamp(18px,3.6vw,68px);
@@ -28,7 +35,13 @@ body.light {
   --ink: #0c0d0f;
   --soft: #565b60;
   --line: #c6c6c2;
-  --hot: #2f61a6
+  --hot: #2f61a6;
+  --c1: #3f76c2;
+  --c2: #c4613f;
+  --c3: #64804a;
+  --d1: #a9bcd8;
+  --d2: #dbb3a3;
+  --d3: #b5c0a6
 }
 
 * { box-sizing: border-box; min-width: 0 }
@@ -299,6 +312,12 @@ h1 + .body, h2 + .body {
 }
 
 .grp a.seen { border-color: var(--soft) }
+.grp a.c1 { border-color: var(--d1) }
+.grp a.c2 { border-color: var(--d2) }
+.grp a.c3 { border-color: var(--d3) }
+.grp a.c1.seen { border-color: var(--c1) }
+.grp a.c2.seen { border-color: var(--c2) }
+.grp a.c3.seen { border-color: var(--c3) }
 @media (hover: hover) {
   .grp a:hover { background: var(--line) }
   .grp a:hover small { color: inherit }
@@ -372,6 +391,8 @@ h1 + .body, h2 + .body {
 }
 
 #phone.show { opacity: 1; visibility: visible }
+
+#phone img { width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer }
 
 #phone iframe {
   border: 0;
@@ -558,7 +579,7 @@ dialog button {
 }
 
 /* a very small phone, on the pages with a long text: no drawing */
-body.bare:not(.half):not(.under) #c, body.bare:not(.half):not(.under) #who, body.bare:not(.half):not(.under) #hint { display: none !important }
+body.bare:not(.half):not(.under) #c, body.bare:not(.half):not(.under) #phone, body.bare:not(.half):not(.under) #who, body.bare:not(.half):not(.under) #hint { display: none !important }
 body.under #text { pointer-events: none }
 body.under .tabs, body.under .body > * { pointer-events: auto }
 body.bare #text { top: calc(var(--st) + var(--top)) }
@@ -583,7 +604,7 @@ body.bare .body p { margin-bottom: 6px }
 /* a phone on its side: the text takes the whole screen, in two columns */
 @media (max-width: 1000px) and (max-height: 480px), (min-width: 560px) and (max-width: 1000px) and (max-height: 540px) {
   :root { --bar: 50px; --top: 38px; --sb: 0px }
-  body:not(.half) #c, body:not(.half) #who, body:not(.half) #hint { display: none !important }
+  body:not(.half) #c, body:not(.half) #phone, body:not(.half) #who, body:not(.half) #hint { display: none !important }
   #text { top: calc(var(--st) + var(--top)) !important; padding: 0 }
   #text > * { max-width: none }
   .meta { margin-bottom: 5px; padding-bottom: 3px }
@@ -661,3 +682,70 @@ body.bare .body p { margin-bottom: 6px }
   .swap { animation: none }
   body, #bar { transition: none }
 }
+
+/* ---------- the start page: a sentence and three doors, over the whole window ---------- */
+body.home #text { left: calc(var(--pad) + var(--sl)); padding: calc(2.4*var(--v)) 0 calc(2.6*var(--v)); justify-content: flex-start; pointer-events: auto; overflow: hidden }
+body.home #hint { display: none }
+body.home #text > * { max-width: none }
+body.home #text > h1 { font-size: clamp(30px, min(4.6vw, calc(8.4*var(--v))), 84px) }
+body.home #text > .body { flex: 1; min-height: 0; display: flex; flex-direction: column; columns: auto; width: auto; font-size: 1.12em; padding-top: calc(1.4*var(--v)) }
+body.home .body > p { margin: 0; max-width: 62em }
+.doors { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 1.8vw, 34px); margin-top: calc(2.8*var(--v)) }
+.doors a { --c: var(--c1); display: flex; flex-direction: column; min-height: 0; text-decoration: none; border-top: 4px solid var(--c); padding: 0 0 calc(1.2*var(--v)); transition: border-color .2s }
+.doors i { flex: 1; min-height: 0 }
+.doors b { font-weight: 760; font-stretch: 113%; font-size: clamp(20px, min(2.1vw, calc(3.9*var(--v))), 38px); line-height: 1.1; letter-spacing: -.015em }
+.doors a:nth-child(2) { --c: var(--c2) }
+.doors a:nth-child(3) { --c: var(--c3) }
+.doors b::after { content: "\00A0\203A"; color: var(--c) }
+.doors span { color: var(--soft); font-size: .86em; line-height: 1.35; margin-top: .3em }
+@media (hover: hover) { .doors a:hover b, .doors a:hover span { color: var(--c) } }
+.doors a:focus-visible { outline-color: var(--c) }
+
+/* a phone or a tablet held upright: the doors one under the other, the drawing on the left of each */
+@media (max-width: 900px) and (min-height: 541px), (max-width: 559px) {
+  body.home #text { top: calc(var(--st) + var(--top)) !important; padding: 6px 0 10px }
+  body.home #text > .body { padding-top: 6px; font-size: 1em }
+  .doors { grid-template-columns: none; grid-template-rows: repeat(3, 1fr); gap: 0; margin-top: calc(1.6*var(--v)) }
+  .doors a { display: grid; grid-template-columns: 40% 1fr; grid-template-rows: 1fr auto auto 1fr; column-gap: 14px; border-top-width: 2px; padding: 0 }
+  .doors i { grid-row: 1 / -1 }
+  .doors b { grid-column: 2; grid-row: 2 }
+  .doors span { grid-column: 2; grid-row: 3 }
+}
+
+/* a phone on its side */
+@media (max-width: 1000px) and (max-height: 540px) and (min-width: 560px) {
+  body.home:not(.half) #c { display: block !important }
+  body.home #text > h1 { font-size: 24px; margin-top: 2px }
+  body.home #text { padding: 0 0 4px }
+  body.home #text > .body { padding-top: 2px; font-size: 13px }
+  .doors { margin-top: 8px; gap: 18px }
+  .doors a { border-top-width: 2px; padding-bottom: 4px }
+  .doors b { font-size: 18px }
+  .doors span { font-size: 12px; margin-top: 1px }
+}
+
+/* the smallest phones, held upright: the drawing stays and the text gets smaller */
+@media (max-width: 559px) and (max-height: 540px) {
+  body.home:not(.half) #c { display: block !important }
+  body.home #text > h1 { font-size: 26px }
+  body.home #text > .body { font-size: 14px }
+  .doors a { grid-template-columns: 34% 1fr }
+  .doors b { font-size: 18px }
+  .doors span { font-size: 12.5px; margin-top: 1px }
+}
+@media (max-width: 559px) and (max-height: 400px), (max-height: 300px) { .doors span { display: none } }
+
+/* six tabs on the narrowest phones */
+@media (max-width: 345px) { .tabs button { font-size: 12.5px; padding-right: 2px } }
+
+/* the three doors share their rows: the titles stay on one line, also when a text below takes two */
+@supports (grid-template-rows: subgrid) {
+  @media (min-width: 901px), (min-width: 560px) and (max-height: 540px) {
+    .doors { grid-template-rows: 1fr auto auto; row-gap: 0 }
+    .doors a { display: grid; grid-row: span 3; grid-template-rows: subgrid }
+    .doors b { align-self: end }
+  }
+}
+
+/* shorter texts since 27 December: on a computer they can be larger */
+@media (min-width: 1001px) and (min-height: 541px) { body:not(.home) #text > .body { font-size: 1.13em } }
